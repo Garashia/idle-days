@@ -7,7 +7,11 @@ const Idle=(()=>{
   const limit=45,cap=8*3600,stats=['静止','観察','記憶'];
   const modes=['じっとする','見つめる','思い出す'];
   const talents=['脱力','凝視','反芻'];
-  const trials=[{lo:12,hi:24,name:'試験 1',xp:55},{lo:29,hi:36,name:'試験 2',xp:90},{lo:43,hi:45,name:'試験 3',xp:140}];
+  const trials=[
+    {name:'初動',waves:4,period:4,xp:90},
+    {name:'反撃',waves:6,period:3.5,xp:160},
+    {name:'総攻撃',waves:9,period:3,xp:260}
+  ];
   const roles=['置物','備品','固定物','不動産','史跡','地形'];
   const rank=lv=>roles[lv>=30?5:lv>=15?4:lv>=8?3:lv>=5?2:lv>=3?1:0];
   const lvBase=lv=>10*(lv*lv-1);
@@ -38,7 +42,7 @@ const Idle=(()=>{
   };
   function newGame(now=Date.now()){
     return {v:2,stamp:now,gen:1,life:0,total:0,xp:0,peak:1,mode:0,work:[0,0,0],bonus:[0,0,0],
-      skills:[0,0,0],stars:0,angles:zero(),medals:0,passes:0,timer:0,
+      skills:[0,0,0],stars:0,angles:zero(),medals:0,passes:0,timer:0,best:[0,0,0],
       chapter:0,step:0,route:-1,votes:[],seen:0,archive:[],log:[],round:1,
       completed:0,settings:{sound:false,fast:false,still:false},receipt:false}
   }
@@ -71,9 +75,15 @@ const Idle=(()=>{
   function turn(s,i,delta){
     if(!joints[i]||!Number.isFinite(delta)||s.receipt)return null;
     s.angles[i]=clamp(Math.round(delta*10),-1800,1800)||0;
+    return measure(s,s.angles,i)
+  }
+  // Apply all ten joints atomically so coupled motion has just one verdict.
+  function measure(s,values,i,cause){
+    if(s.receipt)return null;
+    s.angles=values.slice();
     const angle=angleTotal(s);
     if(angle<=limit)return null;
-    const record={gen:s.gen,life:s.life,lv:level(s),angle,which:i,cause:epitaph[i],chapter:s.chapter,values:s.angles.slice()};
+    const record={gen:s.gen,life:s.life,lv:level(s),angle,which:i,cause:cause||epitaph[i],chapter:s.chapter,values:s.angles.slice()};
     s.archive.unshift(record);s.archive.length=min(s.archive.length,100);
     s.gen++;s.xp=s.life=0;s.angles=zero();s.receipt=true;
     return record
@@ -106,15 +116,15 @@ const Idle=(()=>{
   function platform(t,running=true){
     return {x:running?Math.sin(t*.69)*70:0,y:running?Math.sin(t*.97)*6:0,angle:0}
   }
-  function trial(s,i,held,dt){
-    const task=trials[i],n=angleTotal(s);
-    if(s.receipt||!task||s.timer>0||n<task.lo||n>task.hi)return {hold:0};
-    const hold=held+dt;
-    if(hold<3)return {hold};
-    const first=!(s.medals&(1<<i)),gain=first?task.xp:15+i*10;
-    s.medals|=1<<i;s.passes++;s.timer=8000;
+  function result(s,i,cleared){
+    const task=trials[i];
+    if(s.receipt||!task||!Number.isInteger(cleared)||cleared<0||cleared>task.waves)return null;
+    s.best[i]=max(s.best[i],cleared);
+    if(cleared<task.waves)return null;
+    const first=!(s.medals&(1<<i)),gain=first?task.xp:30+20*i;
+    s.medals|=1<<i;s.passes++;
     const levels=credit(s,gain);if(first)s.stars++;
-    return {hold:0,gain,first,levels}
+    return {gain,first,levels}
   }
   function note(s,name,line){
     s.log.push([name,line,s.chapter,s.gen]);
@@ -179,6 +189,8 @@ const Idle=(()=>{
     check(num(s.peak,level(s),99)&&num(s.life)&&num(s.total)&&num(s.mode,0,2));
     check(arr(s.angles,joints.length,-450,450)&&angleTotal(s)<=limit&&arr(s.work,3)&&arr(s.bonus,3));
     check(arr(s.skills,3,0,5)&&num(s.medals,0,7)&&num(s.passes)&&num(s.timer,0,8000)&&num(s.stars));
+    if(s.best===undefined)s.best=[0,0,0];
+    check(arr(s.best,3)&&s.best.every((n,i)=>n<=trials[i].waves));
     check(num(s.chapter,0,chapters.length-1)&&num(s.step)&&num(s.round,1)&&num(s.completed)&&num(s.seen,0,15));
     const ch=chapters[s.chapter],decided=s.step>ch.lines.length;
     check(arr(s.votes,s.chapter+Number(!!ch.options&&decided),0,2));
@@ -206,6 +218,6 @@ const Idle=(()=>{
     read(s);return s
   }
   return {level,lvBase,rank,legacy,rate,mastery,stats,talents,modes,trials,joints,limit,angleTotal,zero,
-    newGame,credit,tick,change,improve,turn,skeleton,platform,trial,read,next,replay,decode,cap,options}
+    newGame,credit,tick,change,improve,turn,measure,skeleton,platform,result,read,next,replay,decode,cap,options}
 })();
 if(typeof module!=='undefined')module.exports=Idle;

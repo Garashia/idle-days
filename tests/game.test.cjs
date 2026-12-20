@@ -64,16 +64,15 @@ test('death preserves chapter, progress, learned skills, story unlocks and medal
  for(const k of ['chapter','step','mode','log','votes','stars','skills','medals','bonus','work','peak'])assert.deepEqual(s[k],kept[k]);
  assert.equal(G.level(s),1);assert.ok(G.read(s).text)
 });
-test('challenge resets off target, pays once per hold, has a cooldown and repeat rewards',()=>{
- const s=G.newGame(0);G.turn(s,1,13);
- const a=G.trial(s,0,0,2.9);assert.equal(a.hold,2.9);
- G.turn(s,1,10);assert.equal(G.trial(s,0,a.hold,1).hold,0);
- G.turn(s,1,12);assert.equal(G.trial(s,0,2.9,.11).gain,55);
- assert.equal(s.medals,1);assert.equal(G.trial(s,0,3,1).gain,undefined);
- G.tick(s,8000);assert.equal(G.trial(s,0,3,0).gain,15);
- G.tick(s,16000);G.turn(s,1,36);assert.equal(G.trial(s,1,3,0).gain,90);
- G.tick(s,24000);G.turn(s,1,45);assert.equal(G.trial(s,2,3,0).gain,140);
- assert.equal(s.medals,7);assert.ok(!G.options(s).includes(3));G.turn(s,1,45.1);assert.ok(G.options(s).includes(3))
+test('survival credits a completed round, tracks best waves and keeps old saves',()=>{
+ const s=G.newGame(0);delete s.best;const old=clone(s);assert.deepEqual(old.best,[0,0,0]);
+ assert.equal(G.result(old,0,3),null);assert.equal(old.best[0],3);assert.equal(old.medals,0);
+ assert.equal(G.result(old,0,4).gain,90);assert.equal(old.stars,3);
+ assert.equal(G.result(old,0,4).gain,30);
+ assert.equal(G.result(old,1,6).gain,160);assert.equal(G.result(old,2,9).gain,260);
+ assert.equal(old.medals,7);assert.ok(!G.options(old).includes(3));G.turn(old,1,45.1);
+ assert.ok(G.options(old).includes(3));assert.deepEqual(clone(old).best,[4,6,9]);
+ assert.throws(()=>clone({...old,best:[4,7,9]}))
 });
 test('all 729 paths reach a complete ending, save points and inherited new game',()=>{
  const types=new Set();

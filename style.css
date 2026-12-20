@@ -15,8 +15,8 @@ button:focus-visible{outline:2px solid #222;outline-offset:-2px}
 #overview{border-block:1px solid var(--rule);font-size:.81rem;min-height:42px;white-space:nowrap}
 #level{font-weight:600}
 #exp{color:var(--muted)}
-#hide,#motor,.push{margin-left:auto}
-#hide,.title button,#motor{min-height:36px;font-size:.81rem}
+#hide,.push{margin-left:auto}
+#hide,.title button{min-height:36px;font-size:.81rem}
 #notice{padding:7px 0;border-bottom:1px solid var(--rule);font-size:.82rem}
 #nav{gap:0;min-height:47px;border-top:1px solid var(--rule);flex:none}
 #nav button{height:46px;font-size:.86rem;white-space:nowrap;flex:1;position:relative}
@@ -40,30 +40,17 @@ h2{font-weight:600;font-size:1.07rem;margin:4px 0 11px}
 h3{font-weight:650;font-size:.92rem;margin:15px 0 4px}
 p{margin:.55em 0}
 .row{justify-content:space-between}
-.row button,.tabs button,.controls button,.primary,#tests button,#adjust button,#joints button{border:1px solid #999;padding:6px 10px;font-size:.84rem;min-height:36px}
+.row button,.tabs button,.controls button,.primary,#tests button{border:1px solid #999;padding:6px 10px;font-size:.84rem;min-height:36px}
 .row>div{flex:1}
 .row button{flex-shrink:0;min-width:64px}
 .controls,.tabs{display:flex;gap:6px;margin:8px 0}
 .controls button,.tabs button{flex:1}
-.primary,.controls .primary,#joints button[aria-pressed=true],#tests button[aria-pressed=true],.tabs button[aria-pressed=true],.row button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#f0f0f0}
+.primary,.controls .primary,#tests button[aria-pressed=true],.tabs button[aria-pressed=true],.row button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#f0f0f0}
 .primary{width:100%;padding:10px}
 .log{white-space:pre-line;font-size:.88rem}
 .log b{display:block;font-size:.8rem;margin-bottom:4px}
 #lab{scrollbar-width:thin;padding-bottom:10px}
-.gauge{font-size:.81rem;gap:10px;margin:3px 0}
 #degrees{font:600 1.25rem/1 ui-monospace,monospace}
-#scale,#hold{height:6px;background:#b2b2b2;position:relative}
-#scale i,#hold i{position:absolute;inset:0;transform-origin:left;background:#282828}
-#scale #zone{background:#ffffff66;outline:1px solid #242424;top:-1px;bottom:-1px;right:auto}
-#hold{height:3px}
-#joints,#adjust,#tests{display:grid;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:9px}
-#joints{margin-top:14px}
-#joints button,#adjust button,#tests button{padding:4px 0;line-height:1.35}
-#joints button b{display:block;font:500 .88rem/1.4 ui-monospace,monospace}
-#joints button{min-height:46px}
-#tests{grid-template-columns:repeat(3,minmax(0,1fr))}
-#aim{font-size:.86rem;min-height:34px;display:flex;align-items:center;justify-content:space-between;gap:4px}
-#lab .hint{margin-top:9px}
 .report{padding-block:5px}
 .report h2{font-size:1.36rem}
 #screen[data-mode=fall] #stage{pointer-events:none}
@@ -73,15 +60,10 @@ p{margin:.55em 0}
 @media(max-width:660px){
  #desk{padding-bottom:max(8px,env(safe-area-inset-bottom))}
  #overview{gap:9px;min-height:38px;font-size:.78rem}
- #hide,.title button,#motor{font-size:.76rem;min-height:32px}
+ #hide,.title button{font-size:.76rem;min-height:32px}
  #nav,#nav button{height:42px;min-height:42px;font-size:.82rem}
  #next{min-height:132px}
- #joints button{font-size:.79rem}
- #joints button b{font-size:.8rem}
  #lab{padding-bottom:7px}
- #lab .hint{font-size:.73rem}
- #aim{font-size:.78rem}
- .gauge{font-size:.78rem;gap:6px}
  #degrees{font-size:1.05rem}
  .row{gap:7px}
  .row button,.tabs button,.controls button{padding:6px 4px}
@@ -90,15 +72,7 @@ p{margin:.55em 0}
 @media(max-width:365px),(max-height:650px){
  :root{--pad:max(10px,env(safe-area-inset-left),env(safe-area-inset-right))}
  #overview{min-height:33px;font-size:.74rem;gap:6px}
- .gauge{min-height:29px;margin:0}
- #lab .hint{display:none}
- #joints,#adjust,#tests{gap:4px;margin-top:6px}
- #joints{margin-top:9px}
- #joints button{min-height:39px;font-size:.76rem;padding:2px 0}
- #joints button b{font-size:.77rem}
- #adjust button,#tests button{min-height:33px;font-size:.78rem}
  #nav,#nav button{min-height:38px;height:38px}
- #aim{min-height:28px;font-size:.74rem}
  #exp{font-size:.71rem}
 }
 @media(min-width:900px),(orientation:landscape) and (max-height:580px){
@@ -113,10 +87,61 @@ p{margin:.55em 0}
  #screen[data-mode=read] #desk{min-height:0}
  .title{min-height:32px}
  #line{font-size:.94rem}
- #hide,#motor,.title button{font-size:.75rem;min-height:31px}
- .gauge{min-height:29px;font-size:.74rem}
+ #hide,.title button{font-size:.75rem;min-height:31px}
  #degrees{font-size:1rem}
  #details{padding-block:6px}
- #joints button b{font-size:.76rem}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#brief,#paused,#cleared{padding:10px 0 4px}
+#brief h2,#cleared h2,#paused h2{font-size:1.2rem;margin-bottom:4px}
+#tests{display:grid;gap:5px;grid-template-columns:repeat(3,1fr);margin-top:14px}
+#tests button{padding:8px 0}
+#plan{font-size:.84rem;min-height:1.5em}
+.instructions{border-top:1px solid var(--rule);font-size:.84rem;padding:4px 0 9px}
+.instructions p{margin:.38em 0}
+#launch{font-size:.96rem;font-weight:bold;min-height:46px}
+#combat{border-top:1px solid var(--ink);padding-top:4px}
+.fightline{min-height:38px;gap:10px}
+.fightline span,#pause,.keyHelp{font-size:.81rem;color:var(--muted)}
+#clock{font:500 1.02rem/1 ui-monospace,monospace}
+#pause{min-height:36px;min-width:64px;margin-left:auto}
+#degrees{font:700 1.54rem/1.2 ui-monospace,monospace}
+#scale{height:7px;background:#afafaf;position:relative}
+#meter{position:absolute;inset:0;transform-origin:left;background:var(--ink)}
+#combat.risk #meter{background:#aa260e}
+#combat.risk #degrees,#threat{color:#991f0f}
+#threat{line-height:1.4;font-weight:700;min-height:1.4em;font-size:1rem;margin-top:15px}
+#advice{font-size:.91rem;line-height:1.6;min-height:1.6em;margin:2px 0 12px}
+#pad{display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:7px;touch-action:none}
+#pad button{position:relative;border:1px solid #797979;line-height:1.2;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:86px;touch-action:none;-webkit-touch-callout:none}
+#left,#right{font-size:1.55rem}
+#brace{font-size:1rem}
+#power{position:absolute;bottom:0;left:0;width:100%;height:5px;background:#252525;transform-origin:left}
+#pad button.active{background:#222!important;color:#fff!important}
+#pad button.active small{color:#ddd}
+#brace.active #power{background:white}
+#pad .empty small{color:#9b200d}
+#pad button small{font-weight:400;pointer-events:none}
+.keyHelp{padding-top:10px}
+@media(pointer:coarse),(max-width:800px){.keyHelp{display:none}}
+@media(max-height:680px),(max-width:400px){
+ #brief,#cleared,#paused{font-size:.82rem;padding:4px 0}
+ #brief h2{font-size:1rem}
+ #tests{margin-top:6px}#tests button{min-height:33px;padding:4px}
+ #plan{font-size:.78rem;margin:4px 0}
+ .instructions{font-size:.76rem;padding:3px 0}
+ .instructions p{margin:3px 0}
+ #launch{min-height:39px;padding:6px}
+ #pad button{min-height:73px}
+ .fightline{min-height:32px}
+ #threat{font-size:.92rem;margin-top:9px}
+ #advice{font-size:.84rem;margin:2px 0 8px}
+ #degrees{font-size:1.28rem}
+}
+@media(max-height:600px){
+ #lab #launch{position:sticky;bottom:0}
+ #screen[data-mode=test] #desk{max-height:70%}
+}
+@media(orientation:landscape) and (max-height:580px){
+ #screen[data-mode=test] #desk{max-height:97%}
+}

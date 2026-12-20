@@ -145,7 +145,7 @@
    Idle.modes.map((m,i)=>'<div class="row skill"><button aria-pressed="'+(s.mode===i)+'" id="set'+i+'">'+m+'</button><div>'+
      Idle.stats[i]+' <b id="stat'+i+'"></b><br><small>毎秒 ＋'+Number(Idle.rate({...s,mode:i}).toFixed(2))+' EXP</small></div>'+
      '<button id="up'+i+'" aria-label="'+Idle.talents[i]+'を強化">'+Idle.talents[i]+' '+s.skills[i]+'/5 '+(s.skills[i]===5?'':'＋')+'</button></div>').join('')+
-   '<p class="hint">強化点を1使うと、その方針で毎秒得る経験値が0.35増えます。最高レベルの更新、物語の選択、試験の初合格で獲得できます。</p>'+
+   '<p class="hint">強化点を1使うと、その方針で毎秒得る経験値が0.35増えます。最高レベルの更新、物語の選択、試験の初合格で獲得できます。脱力は姿勢の復元力、凝視は予告時間、反芻は踏ん張れる時間も伸ばします。</p>'+
    '<button class="primary" id="challenge">静止試験へ</button>';
    Idle.modes.forEach((m,i)=>{
      $('set'+i).onclick=()=>{tick();Idle.change(s,i);sound();save();if(!other){growth();summary()}};
@@ -159,7 +159,7 @@
    if(tab==='stats'){
      html+='<p>第'+s.round+'周　最高 Lv.'+s.peak+'　経過 '+seconds(s.total)+'</p>'+
        Tale.chapters.map((c,i)=>'<div class="row"><b>第'+(i+1)+'話　'+(i<=s.chapter||s.peak>=c.lv?c.title:'……')+'</b><small>'+(i===s.chapter?'現在':i<s.chapter?'読了':'Lv.'+c.lv)+'</small></div>').join('')+
-       '<p>合格 '+s.passes+'回　'+Idle.trials.map((c,i)=>c.name+(s.medals&(1<<i)?' ✓':' —')).join('　')+'</p>'
+       '<p>合格 '+s.passes+'回　'+Idle.trials.map((c,i)=>c.name+(s.medals&(1<<i)?' ✓':'')+' '+s.best[i]+'/'+c.waves+'波').join('　')+'</p>'
    }else if(tab==='history'){
      html+='<p>第'+s.gen+'代　生存 '+seconds(s.life)+'　継承 ＋'+Idle.legacy(s)+'%</p>'+
      (s.archive.length?s.archive.map(r=>'<div class="log"><b>第'+r.gen+'代　Lv.'+r.lv+'　'+seconds(r.life)+'　'+r.angle.toFixed(1)+'°</b>'+enc(r.cause)+'</div>').join(''):'<p>まだ初代が立っています。</p>')+
@@ -181,8 +181,8 @@
    ['操作音','文章を一度に表示','動きを抑える'].map((label,i)=>'<div class="row">'+label+'<button id="pref'+i+'" aria-label="'+label+'"></button></div>').join('')+
    '<h3>待機</h3><p>何もしなくても成長します。画面を押すと物語が開き、もう一度人形を押すと操作を隠せます。閉じている間は1回最大8時間分まで成長します。</p>'+
    '<h3>関節</h3><p>人形の頭・手・足などをドラッグすると回転します。10関節それぞれの初期角からのずれを絶対値で合計。45°ちょうどは生存、超えた瞬間に死亡します。元の角度に戻すと、その分もゼロに戻ります。</p>'+
-   '<p>足場の移動は数えません。静止試験では指定範囲を3秒間維持してください。次の世代はLv.1から。物語、能力、強化、合格証、最高レベルを受け継ぎ、世代ごとに基本の経験値獲得量が5%ずつ増えます（上限＋100%）。</p>'+
-   '<p class="hint">Enter / Space で物語、A で自動送り、T で試験、Esc で待機。試験では上下で関節を選択、左右で1°、Shift 併用で5°調整。</p>'+
+   '<p>静止試験ではメタの妨害を最後までしのぎます。移動そのものは安全でも、急停止の慣性で関節が曲がることがあります。試験を始めると直立からスタートします。</p><p>突風には反対向きのボタンを長押し。鉄球と赤いカーソルはタップして弾けます。衝撃に合わせて「踏ん張る」を押し、攻撃が止んだら指を離して体力を回復します。人形の頭や手足を同時に2か所までつかんで支えられます。</p><p>次の世代はLv.1から。物語、能力、強化、合格証、最高レベルを受け継ぎ、世代ごとに基本の経験値獲得量が5%ずつ増えます（上限＋100%）。</p>'+
+   '<p class="hint">Enter / Space で物語、A で自動送り、T で試験、Esc で待機。試験中は左右または A / D で支え、Space で踏ん張り、F で直前のカーソルか鉄球を撃退。P または Esc で一時停止。</p>'+
    '<h3>保存</h3><p class="hint">'+(writable?'このブラウザに自動保存中。別の端末には書き出したファイルで移せます。':unknown?'記録が読み取れないため上書きしていません。':'自動保存できません。閉じる前に書き出してください。')+'</p>'+
    '<div class="controls"><button id="savefile">書き出す</button><button id="recover">読み込む</button><input id="file" type="file" accept=".json,application/json" hidden></div><p id="error" role="alert"></p>'+
    '<div class="controls"><button id="reset">最初からやり直す</button></div>';
@@ -244,7 +244,7 @@
    $('overview').hidden=to==='conflict'||to==='receipt';
    $('nav').hidden=$('overview').hidden;
    $('reading').hidden=to!=='read';$('lab').hidden=to!=='test';details.hidden=!sub;
-   stage.setAttribute('aria-label',blank?'白いラグドール。タップして物語と操作を開く':to==='test'?'白いラグドール。手足をドラッグして角度を調整':'操作を隠す');
+   stage.setAttribute('aria-label',blank?'白いラグドール。タップして物語と操作を開く':to==='test'?'白いラグドール。つかんで支える。鉄球と赤いカーソルをタップで撃退':'操作を隠す');
    stage.setAttribute('aria-expanded',!blank);
    document.querySelectorAll('[data-page]').forEach(el=>{
      if(el.dataset.page===to)el.setAttribute('aria-current','page');
@@ -272,7 +272,7 @@
  const view=makeStage(()=>s,{
    locked:()=>other,
    toggle:()=>{if(page==='idle')open('read');else hide()},
-   before:tick,
+   before:tick,signal:hz=>sound(hz,.16),
    changed:()=>{dirty=true},
    won:()=>{sound(659,.3);summary();save()},
    died:()=>{sound(107,.52);open('fall');save()},

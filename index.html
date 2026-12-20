@@ -7,7 +7,7 @@
 <meta name="description" content="白いラグドールが一体。画面を押すと物語と育成が開きます。関節の合計が45度を超えると、次の世代へ。">
 <title>IDLE DAYS</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main id="screen" data-mode="idle">
@@ -34,13 +34,38 @@
    <div id="choices" hidden></div>
   </section>
   <section id="lab" aria-label="静止試験" hidden>
-   <div class="line gauge"><strong id="degrees"></strong><span>45°超で死亡</span><button id="motor">足場を止める</button></div>
-   <div id="scale"><i id="meter"></i><i id="zone"></i></div>
-   <div id="joints" aria-label="関節を選択"></div>
-   <div id="adjust"><button data-add="-5">−5°</button><button data-add="-1">−1°</button><button id="zero">直立</button><button data-add="1">＋1°</button><button data-add="5">＋5°</button></div>
-   <div id="tests"></div>
-   <div id="aim"></div><div id="hold"><i></i></div>
-   <div class="hint">人形をドラッグ、または関節を選んで調整。足場の移動は安全。</div>
+   <div id="brief">
+    <h2>静止試験</h2>
+    <p>メタが人形を崩しに来る。関節の合計が <b>45°を超えると死亡</b>。</p>
+    <div id="tests" aria-label="難度を選択"></div>
+    <p id="plan"></p>
+    <div class="instructions">
+     <p><b>←　→</b>　押される方向と逆のボタンを長押し。</p>
+     <p><b>踏ん張る</b>　衝撃に合わせて長押し。離すと体力が戻る。</p>
+     <p>人形を直接つかんで支える。赤いカーソルと鉄球はタップで撃退。</p>
+    </div>
+    <button id="launch" class="primary">防衛開始</button>
+   </div>
+   <div id="combat" hidden>
+    <div class="line fightline"><b id="wave"></b><b id="clock"></b><button id="pause">一時停止</button></div>
+    <div class="line fightline"><strong id="degrees"></strong><span>45°超で死亡</span></div>
+    <div id="scale"><i id="meter"></i></div>
+    <div id="threat" role="status"></div>
+    <div id="advice"></div>
+    <div id="pad">
+      <button id="left" aria-label="左へ支える">←<small>左へ</small></button>
+      <button id="brace" aria-label="踏ん張る"><b>踏ん張る</b><small id="powerText">体力</small><span id="power"></span></button>
+      <button id="right" aria-label="右へ支える">→<small>右へ</small></button>
+    </div>
+    <div class="keyHelp">← → / A D　支える　　Space　踏ん張る　　F　撃退</div>
+   </div>
+   <div id="paused" hidden>
+     <h2>一時停止</h2>
+     <p>矢印で支えるか、人形の各部をつかんで押し戻す。2本の指で別々の関節を支えられます。</p>
+     <p>カーソルと鉄球はタップで撃退。直前に弾くと体力も回復します。</p>
+     <div class="controls"><button id="abort">試験をやめる</button><button class="primary" id="continue">再開</button></div>
+   </div>
+   <div id="cleared" hidden></div>
   </section>
   <section id="details" hidden></section>
   <nav id="nav" aria-label="メニュー">
@@ -54,8 +79,9 @@
  <noscript>JavaScript を有効にしてください。</noscript>
 </main>
 <script src="story.js?v=2"></script>
-<script src="game.js?v=2"></script>
+<script src="game.js?v=3"></script>
 <script src="figure.js?v=2"></script>
-<script src="stage.js?v=2"></script>
-<script src="app.js?v=2.1"></script>
+<script src="duel.js?v=3"></script>
+<script src="stage.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body></html>
