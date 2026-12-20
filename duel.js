@@ -6,7 +6,7 @@ const Duel=(()=>{
  const G=typeof Idle==='undefined'?require('./game.js'):Idle;
  const {abs,min,max,sin,cos,PI,sqrt,hypot}=Math;
  const h=1/120,deg=180/PI,clamp=(x,l,u)=>min(u,max(l,x));
- const names={wind:'突風',hook:'ドラッグ',ball:'鉄球',jerk:'床の急ブレーキ'};
+ const names={wind:'突風',hook:'手首の引っ張り',ball:'鉄球',jerk:'急ブレーキ'};
  const mass=[6,2.45,1,.95,1,.95,2.2,1.65,2.2,1.65];
  const k=[880000,200000,245000,108000,245000,108000,1650000,1040000,1650000,1040000];
  const c=[245000,32200,43500,16400,43500,16400,262000,105000,262000,105000];
@@ -101,7 +101,7 @@ const Duel=(()=>{
  const create=(index,skills=[0,0,0],seed=1)=>({
     index,seed:seed>>>0,frames:0,t:0,total:G.trials[index].waves*G.trials[index].period,
     q:vec(),v:vec(),rig:pose(vec()),values:G.zero(),angle:0,peak:0,
-    guard:1,bracing:false,exhausted:false,holding:false,guardTime:1.44+.085*skills[2],
+    guard:1,bracing:false,ready:false,exhausted:false,holding:false,guardTime:1.44+.085*skills[2],
     tone:1+.012*skills[0],bonus:.032*skills[1],rests:0,
     dir:0,pressed:0,bias:0,grips:[],wave:0,cleared:0,events:[],history:[],
     deck:0,hit:0,elapsedHit:0,lastHit:null,stops:0,saved:0,streak:0,chain:0,status:'live',feedback:null,
@@ -123,15 +123,17 @@ const Duel=(()=>{
    if(d.guard<.3&&pool.includes('jerk')&&random(d)<.6)return 'jerk';
    return pool[Math.floor(random(d)*pool.length)]
  }
- function attack(d,type,dir,start,secondary=false){
+ const physical=e=>e.type==='wind'||e.type==='jerk';
+ function attack(d,type,dir,start,secondary=false,pair=false){
    const adv=type==='ball'?.22:0;
-   const warning=[1.52,1.2,.94][d.index]+d.bonus-adv;
+   const delay=pair&&(type==='wind'||type==='jerk') ? .46 : 0;
+   const warning=[1.52,1.2,.94][d.index]+d.bonus-adv+delay;
    const dur=type==='wind'?1.4:type==='hook'?1.3:type==='jerk'?.81:1.1;
    const i=type==='hook'?(dir===1?5:3):type==='ball'?1:0;
    const target=point(rest,i);
    const event={type,i,dir,start,warning,dur,end:start+warning+dur,cut:false,secondary,
      strength:(1+.1*d.index)*(secondary?.77:1),x:target.x,y:target.y,
-     force:0,age:0,body:null};
+     force:0,age:-warning,body:null};
    if(type==='ball'){
      const speed=230+30*d.index;
      event.x=-dir*161;event.y=-207;
@@ -151,10 +153,13 @@ const Duel=(()=>{
    }
    if(!d.index)dir=[1,-1,-1,1][d.wave];
    d.events=[];d.history.push(type);d.wave++;
-   d.active=attack(d,type,dir,d.t);
-   if(d.index===2&&d.wave>=5&&(d.wave%2===1||d.wave===8)){
+   // Show both threats from the first frame. There is always one tap
+   // target, then a separate load that can be resisted with one finger.
+   const pair=d.index===2&&d.wave>=5&&(d.wave%2===1||d.wave===8);
+   d.active=attack(d,type,dir,d.t,false,pair);
+   if(pair){
      const extra=['hook','ball'].includes(type)?'wind':(d.wave===5?'hook':'ball');
-     attack(d,extra,-dir,d.t+.28,true)
+     attack(d,extra,-dir,d.t,true,true)
    }
    d.bias*=.35
  }
@@ -162,20 +167,55 @@ const Duel=(()=>{
    d.feedback={msg,until:d.t+.8,good};
    d.fx.push({x,y,birth:d.t,good});d.flash++
  }
+ const live=(d,e)=>!e.cut&&!e.body?.hit&&d.t>=e.start&&d.t<e.end;
+ const recoil=d=>d.hit>0&&d.t-d.elapsedHit<.4;
+ // Give the player a chance to catch an unblocked impact. Only the
+ // wall-clock duration of a step changes, never the impulse or angle rule.
+ const stepTime=d=>d.hit&&!d.bracing&&d.t-d.elapsedHit<.15?5*h:h;
+ const target=(d,e)=>live(d,e)&&!physical(e);
+ // Follow the carriage for the entire paired wave. The rail still
+ // moves beneath it, but the second target stays in reach on a phone.
+ const camera=d=>d.events.length>1?0:d.deck;
+ function hitTest(d,e,p,scale){
+   if(!target(d,e))return false;
+   const a=e.body||e;
+   if(hypot(p.x-a.x,p.y-a.y)<=max(35,31/scale))return true;
+   // The arrow's visible stem extends beyond its aiming ring.
+   return e.type==='hook'&&hypot(p.x-a.x-15*e.dir,p.y-a.y-25)<=21
+ }
  function interrupt(d,e){
-   if(d.status!=='live'||!d.events.includes(e)||d.t-e.start<.1||d.t>e.end||e.cut)return false;
+   if(d.status!=='live'||!d.events.includes(e)||!target(d,e))return false;
    if(e.type==='ball'){
      const b=e.body;
      if(b.hit||b.tapped)return false;
      b.tapped=true;b.vx=-e.dir*318;b.vy=-205;
      cue(d,'打ち返した',b.x,b.y)
-   }else if(e.type==='hook'){
-     
-     cue(d,'切断',e.x,e.y)
-   }else return false;
+   }else cue(d,'手を離させた',e.x,e.y);
    e.cut=true;d.stops++;
    if(e.age>=-.24){d.guard=min(1,d.guard+.32);d.feedback.msg+='　体力回復'}
    return true
+ }
+ // A new hold during a countdown prepares a brace. Only the first
+ // actual load commits it. After that it costs energy until released.
+ function handleBrace(d,held){
+   // A ball can no longer be tapped after impact, but its momentum is
+   // still in the body. A late brace must oppose that momentum immediately.
+   const load=recoil(d)||d.events.some(e=>live(d,e)&&d.t>=e.start+e.warning);
+   const started=held&&!d.holding;
+   if(!held||load)d.ready=false;
+   else if(started)d.ready=true;
+   const active=held&&!d.ready;
+   if(!active){
+     d.guard=min(1,d.guard+h*.48);
+     if(d.guard>=.16)d.exhausted=false
+   }else if(!d.exhausted){
+     if(!d.bracing)d.guard=max(0,d.guard-.055);
+     if(d.guard<=0)d.exhausted=true
+   }
+   d.holding=held;
+   d.bracing=active&&!d.exhausted&&d.guard>0;
+   if(d.bracing)d.guard=max(0,d.guard-h/d.guardTime);
+   if(d.guard===0)d.exhausted=true
  }
  function projectile(d,e,loads){
    const b=e.body;
@@ -208,12 +248,7 @@ const Duel=(()=>{
    d.dir=clamp(input.push||0,-1,1);
    d.pressed+=(d.dir-d.pressed)*min(1,h*14);
    d.bias+=(d.pressed-d.bias)*h*1.25;
-   if(!input.brace&&d.guard>.21)d.exhausted=false;
-   if(input.brace&&!d.holding)d.guard=max(0,d.guard-.075);
-   d.holding=!!input.brace;
-   d.bracing=d.holding&&d.guard>0&&!d.exhausted;
-   d.guard=clamp(d.guard+h*(d.bracing?-1/d.guardTime:d.holding?0:.31),0,1);
-   if(d.guard<=0)d.exhausted=true;
+   handleBrace(d,!!input.brace);
    d.fx=d.fx.filter(p=>d.t-p.birth<.53);
    const loads=[];
    let accel=0;
@@ -260,14 +295,20 @@ const Duel=(()=>{
      const cap=i>1&&i<6?3250:10100,limit=min(1,cap/(hypot(fx,fy)||1));
      loads.push({i,x:fx*limit,y:fy*limit})
    }
-   const main=d.events.find(e=>!e.cut)||d.active,hand=main.type==='hook';
+   // When threats overlap the arrows always support the torso against
+   // wind / braking. Cutting a tether must not move the support point.
+   const main=d.events.find(physical)||d.active,hand=main.type==='hook';
    if(abs(d.pressed)>.001){
      // A directional support only pushes. Before contact it moves the
      // centre of pressure slightly, yielding instead of folding the doll.
-     const i=main.i,p=d.rig[i].end,u=velocity(jac(d.rig,i,p),d.v);
-     const side=Math.sign(d.pressed),off=p.x-rest[i].end.x;
-     const force=d.pressed*clamp(800-side*(off*76+u.x*11),0,hand?1960:5400);
-     loads.push({i,x:force,y:0})
+     // A stop imparts momentum to the whole body. Catch it at the
+     // ribcage, with more damping than a push at the end of a limb.
+     const stop=main.type==='jerk',i=main.i,along=stop?.65:1;
+     const p=point(d.rig,i,along),u=velocity(jac(d.rig,i,p),d.v);
+     const side=Math.sign(d.pressed),off=p.x-point(rest,i,along).x;
+     const gain=stop?180:main.type==='wind'?95:76;
+     const pressure=(stop?1350:800)-side*(off*gain+u.x*(stop?42:13));
+     loads.push({i,at:p,x:d.pressed*clamp(pressure,0,hand?1960:5400),y:0})
    }
    dynamics(d,loads,accel);
    d.frames++;d.t=d.frames*h;
@@ -281,6 +322,6 @@ const Duel=(()=>{
    }
    return d.status
  }
- return {create,advance,interrupt,point,pose,names,h,rest,attack,dynamics}
+ return {create,advance,interrupt,point,pose,names,h,rest,attack,dynamics,live,target,camera,hitTest,recoil,stepTime}
 })();
 if(typeof module!=='undefined')module.exports=Duel;

@@ -10,7 +10,7 @@ const Idle=(()=>{
   const trials=[
     {name:'初動',waves:4,period:4,xp:90},
     {name:'反撃',waves:6,period:3.5,xp:160},
-    {name:'総攻撃',waves:9,period:3,xp:260}
+    {name:'総攻撃',waves:9,period:10/3,xp:260}
   ];
   const roles=['置物','備品','固定物','不動産','史跡','地形'];
   const rank=lv=>roles[lv>=30?5:lv>=15?4:lv>=8?3:lv>=5?2:lv>=3?1:0];
@@ -200,7 +200,9 @@ const Idle=(()=>{
     for(const r of s.archive){
       check(r&&num(r.gen,1)&&num(r.lv,1,99)&&num(r.life)&&num(r.chapter,0,chapters.length-1));
       check(num(r.which,0,joints.length-1)&&typeof r.cause==='string'&&arr(r.values,joints.length,-1800,1800));
-      check(r.angle>limit&&r.angle===sum(r.values)/10)
+      check(r.angle>limit&&r.angle===sum(r.values)/10);
+      // Old reports are also shown in the history and after reloading a fall.
+      r.cause=r.cause.replace(/^メタの/,'').replace('ドラッグ','手首の引っ張り')
     }
     check(Array.isArray(s.log)&&s.log.length<=240);
     for(const row of s.log)check(Array.isArray(row)&&row.length===4&&typeof row[0]==='string'&&typeof row[1]==='string'&&

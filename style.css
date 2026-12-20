@@ -110,8 +110,12 @@ p{margin:.55em 0}
 #meter{position:absolute;inset:0;transform-origin:left;background:var(--ink)}
 #combat.risk #meter{background:#aa260e}
 #combat.risk #degrees,#threat{color:#991f0f}
-#threat{line-height:1.4;font-weight:700;min-height:1.4em;font-size:1rem;margin-top:15px}
-#advice{font-size:.91rem;line-height:1.6;min-height:1.6em;margin:2px 0 12px}
+#response{display:grid;grid-template-columns:minmax(0,1fr) clamp(64px,21%,104px);align-items:center;gap:6px;margin:11px 0 9px}
+#threat{line-height:1.4;font-weight:700;min-height:1.4em;font-size:1rem}
+#advice{font-size:.91rem;line-height:1.6;min-height:1.6em;margin-top:2px}
+#deflect{touch-action:none;align-self:stretch;min-height:50px;border:1px solid var(--ink);font-weight:bold;color:white;background:var(--ink);-webkit-touch-callout:none}
+#deflect:disabled{background:transparent;color:var(--ink);opacity:.4}
+#deflect:active:not(:disabled){background:#555}
 #pad{display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:7px;touch-action:none}
 #pad button{position:relative;border:1px solid #797979;line-height:1.2;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:86px;touch-action:none;-webkit-touch-callout:none}
 #left,#right{font-size:1.55rem}
@@ -134,9 +138,14 @@ p{margin:.55em 0}
  #launch{min-height:39px;padding:6px}
  #pad button{min-height:73px}
  .fightline{min-height:32px}
- #threat{font-size:.92rem;margin-top:9px}
- #advice{font-size:.84rem;margin:2px 0 8px}
+ #response{margin:6px 0 7px}
+ #threat{font-size:.92rem}
+ #advice{font-size:.84rem}
  #degrees{font-size:1.28rem}
+}
+@media(max-width:350px){
+ #threat{font-size:.84rem}
+ #advice{font-size:.79rem}
 }
 @media(max-height:600px){
  #lab #launch{position:sticky;bottom:0}

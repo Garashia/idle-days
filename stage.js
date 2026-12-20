@@ -88,7 +88,7 @@ function arenaLayer(g,d,scale,still,front){
    }
  }
  for(const e of d.events){
-   if(d.t<e.start||d.t>e.end+.09)continue;
+   if(d.t<e.start||d.t>=e.end)continue;
    const s=e.dir,t=e.age,ready=t<0,lead=1+t/e.warning;
    if(e.type==='wind'&&!front){
      const x=origin-s*161;
@@ -194,33 +194,49 @@ function makeStage(state,callbacks){
    text('plan',t.waves+'波 / '+(t.period*t.waves)+'秒　'+(beaten?'再戦 ＋'+(30+task*20):'初回 ＋'+t.xp)+' EXP　最高 '+s.best[task]+'波');
    text('launch',['防衛開始','防衛開始　変則攻撃','防衛開始　同時攻撃'][task])
  }
- const primary=(d)=>d.events.find(e=>!e.cut)||d.active;
- const clickable=(e)=>!e.cut&&(e.type==='hook'||e.type==='ball'&&!e.body.hit);
+ const target=d=>d.events.find(e=>Duel.target(d,e));
+ function deflect(){
+   if(!duel||paused)return;
+   const e=target(duel);
+   if(e&&Duel.interrupt(duel,e)){status();paint()}
+ }
  function status(){
-   const d=duel,main=primary(d),t=Idle.trials[task];
+   const d=duel,t=Idle.trials[task];
    text('wave',t.name+'　'+d.wave+' / '+t.waves+'波');text('clock','残り '+Math.ceil(10*(d.total-d.t))/10+'秒');
    text('degrees',fmt(d.angle)+' / 45°');
    $('meter').style.transform='scaleX('+Math.min(1,d.angle/45)+')';
    $('combat').classList.toggle('risk',d.angle>=33);
-   const events=d.events.filter(e=>d.t>=e.start&&d.t<e.end&&!e.cut&&!e.body?.hit);
-   const threat=events.map(e=>Duel.names[e.type]+(e.dir<0?' ←':' →')).join(' ＋ ');
-   const warning=events.length&&events[0].age<0?'　'+(-events[0].age).toFixed(1)+'秒後':'';
-   let tip='力を抜いて体力を回復';
-   if(events.length){
-     const first=events[0],push=first.dir>0?'←':'→';
-     if(events.length>1)tip='赤い物をタップし、もう一方に踏ん張る';
-     else if(first.type==='hook')tip='赤いカーソルをタップ、または手を支える';
-     else if(first.type==='ball')tip='鉄球をタップで弾く、または踏ん張る';
-     else if(first.type==='jerk')tip='ブレーキに合わせて踏ん張る';
-     else tip=push+' を長押しして風に逆らう'
+   const object=target(d),load=d.events.find(e=>e!==object&&Duel.live(d,e));
+   const first=object||load;
+   const dir=e=>e.dir<0?' ←':' →';
+   const item=object?.type==='hook'?'カーソル':'鉄球';
+   const side=load?.dir>0?'左へ':'右へ';
+   const useBrace=load?.type==='jerk'&&(d.bracing||(!d.exhausted&&d.guard>=.35));
+   let threat='',tip='ボタンを離して体力を回復';
+   if(Duel.recoil(d)){
+     threat='鉄球の衝撃';
+     tip=d.bracing?'そのまま押し続ける':d.exhausted?'矢印で支える':'すぐに「踏ん張る」を長押し'
+   }else if(first){
+     if(object)threat=item+(load?' ＋ ':dir(object));
+     if(load)threat+=Duel.names[load.type]+dir(load);
+     if(first.age<0)threat+='　'+(Math.ceil(-first.age*10)/10).toFixed(1)+'秒後';
+     if(object&&load)tip='弾く → 「'+(useBrace?'踏ん張る':side)+'」を長押し';
+     else if(object)tip='「弾く」か'+item+'をタップ';
+     else if(useBrace)tip=d.ready?'そのまま押し続ける':'「踏ん張る」を長押し';
+     else tip='「'+side+'」を長押し'+(d.exhausted?'　体力切れ':'')
+   }else{
+     const rest=Math.max(0,d.wave*t.period-d.t);
+     threat=(d.wave<t.waves?'次の波まで ':'終了まで ')+rest.toFixed(1)+'秒';
+     if(d.feedback&&d.t<d.feedback.until)tip=d.feedback.msg
    }
-   if(d.feedback&&d.t<d.feedback.until&&(!events.length||!d.feedback.good))tip=d.feedback.msg;
-   text('threat',threat?'META　'+threat+warning:'META　次の手を準備中');
+   $('deflect').disabled=!object;
+   text('threat',threat);
    text('advice',tip);
-   text('powerText',d.exhausted?'離して回復':'体力 '+Math.round(d.guard*100)+'%');
+   text('stance',d.ready?'構え中':d.bracing?'踏ん張り中':'踏ん張る');
+   text('powerText',d.exhausted&&d.holding&&!d.ready?'離して回復':'体力 '+Math.round(d.guard*100)+'%');
    $('power').style.transform='scaleX('+d.guard+')';
    $('brace').classList.toggle('empty',d.exhausted);
-   $('brace').classList.toggle('active',d.bracing);
+   $('brace').classList.toggle('active',d.bracing||d.ready);
    $('left').classList.toggle('active',d.dir<0);$('right').classList.toggle('active',d.dir>0);
    if(flash!==d.flash){flash=d.flash;callbacks.signal(d.feedback.good?715:141)}
  }
@@ -234,7 +250,7 @@ function makeStage(state,callbacks){
    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
    const idle=screen.dataset.mode==='idle',battle=testing&&duel;
    scale=Math.min(W/(battle?403:idle?285:296),H/(battle?330:idle?454:331),3.85);
-   cx=W/2+(battle?duel.deck:0)*scale;cy=H/2+(battle?105:114)*scale;
+   cx=W/2+(battle?Duel.camera(duel):0)*scale;cy=H/2+(battle?105:114)*scale;
    g.save();g.translate(cx,cy);g.scale(scale,scale);
    const s=state(),fast=!!(bones||drag?.moved||battle);
    if(battle)arenaLayer(g,duel,scale,s.settings.still,false);
@@ -257,13 +273,12 @@ function makeStage(state,callbacks){
    }
    g.restore();
    if(battle){
-     const e=primary(duel);
+     const threats=duel.events.filter(e=>Duel.live(duel,e)),e=threats[0];
      const y=Math.max(24,cy-259*scale),x=W/2;
      if(e){
        g.textAlign='center';g.fillStyle='#92230f';g.font='bold '+Math.min(17,Math.max(13,W*.035))+'px system-ui';
        const label={wind:'「換気します」',hook:'「この手、借ります」',ball:'「荷物です」',jerk:'「急停車します」'};
-       const warning=duel.events.some(evt=>!evt.cut&&duel.t<evt.end&&!evt.body?.hit);
-       if(warning)g.fillText(duel.events.length===2&&duel.events.every(a=>!a.cut)?'「両方どうぞ」':label[e.type],x,y);
+       g.fillText(threats.length>1?'「両方どうぞ」':label[e.type],x,y);
      }
      if(duel.bracing||fingers.size){
        g.font='bold 13px system-ui';g.fillStyle='#222';g.textAlign='center';
@@ -327,7 +342,7 @@ function makeStage(state,callbacks){
    callbacks.before();Idle.result(s,d.index,d.cleared);
    const i=d.values.reduce((best,n,j)=>Math.abs(n)>Math.abs(d.values[best])?j:best,0);
    const pressure=d.events.filter(e=>!e.cut&&e.age>=0&&e.age<e.dur+.15).map(e=>Duel.names[e.type]);
-   const label=pressure.length?'メタの'+pressure.join('と'):'支え過ぎ';
+   const label=pressure.length?pressure.join('と'):'支え過ぎ';
    const why=label+'　／　第'+d.wave+'波　'+d.t.toFixed(1)+'秒';
    const r=Idle.measure(s,d.values,i,why);
    if(r)collapse(r,d.rig)
@@ -344,8 +359,9 @@ function makeStage(state,callbacks){
    }else if(duel&&!paused){
      const input={grips:Array.from(fingers.values()),push:Number(has('right'))-Number(has('left')),brace:has('brace')};
      accumulator+=dt;
-     while(accumulator>=Duel.h){
-       accumulator-=Duel.h;
+     let cost;
+     while(accumulator>=(cost=Duel.stepTime(duel))){
+       accumulator-=cost;
        const verdict=Duel.advance(duel,input);
        if(verdict==='lost'){lose();return}
        if(verdict==='won'){victory();return}
@@ -357,6 +373,9 @@ function makeStage(state,callbacks){
 
  $('launch').onclick=start;$('pause').onclick=pause;$('continue').onclick=resume;
  $('abort').onclick=()=>show(true);
+ $('deflect').onpointerdown=e=>{if(e.button===0){e.preventDefault();deflect()}};
+ $('deflect').onclick=e=>{if(e.detail===0)deflect()};
+ $('deflect').oncontextmenu=e=>e.preventDefault();
  for(const id of ['left','right','brace']){
    const el=$(id);
    el.onpointerdown=e=>{
@@ -373,11 +392,7 @@ function makeStage(state,callbacks){
  function grab(e){
    if(paused||!duel)return;
    const r=coords(e,cx,cy,scale);
-   for(const a of duel.events){
-     if(!clickable(a)||a.start>duel.t)continue;
-     const p=a.body||a;
-     if(Math.hypot(p.x-r.x,p.y-r.y)<Math.max(35,29/scale)&&Duel.interrupt(duel,a))return
-   }
+   if(duel.events.some(e=>Duel.hitTest(duel,e,r,scale))){deflect();return}
    if(fingers.size>=2)return;
    const p=Figure.plane(r.x,r.y);
    let best=Math.max(34,26/scale),i=-1;
@@ -451,12 +466,10 @@ function makeStage(state,callbacks){
    if(paused)return !['Enter','Space','Tab'].includes(e.code);
    if(binding[e.code]){if(!e.repeat)keys.add(binding[e.code]);return true}
    if(e.code==='KeyF'){
-     if(!e.repeat)for(const e of duel.events){
-       if(clickable(e)&&e.age>=-.45&&Duel.interrupt(duel,e))break
-     }
+     if(!e.repeat)deflect();
      return true
    }
-   if(e.code==='Enter'&&e.target===$('pause'))return false;
+   if(e.code==='Enter'&&(e.target===$('pause')||e.target===$('deflect')))return false;
    return ['KeyL','KeyT','Enter'].includes(e.code)
  }
  document.addEventListener('keyup',e=>keys.delete(binding[e.code]));
