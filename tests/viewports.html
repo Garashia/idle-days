@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>あいどる日和 ｜ 画面サイズのテスト</title>
+<style>
+  html{background:#171d2e;color:#fff7e0;font:14px sans-serif}
+  body{display:grid;justify-items:center;margin:0;gap:8px}
+  header{display:flex;gap:12px;padding:10px;align-items:center}
+  select{background:#28324c;color:white;font:inherit;border:1px solid #7583ad;border-radius:6px;padding:6px}
+  iframe{border:0;box-shadow:0 0 0 2px #677692;background:#121933}
+</style>
+<header>
+<label>画面サイズ
+<select>
+ <option>390×844</option><option>360×740</option><option>320×568</option><option>430×900</option>
+ <option>768×1024</option><option>844×390</option><option>667×375</option><option>1024×768</option><option>1280×720</option>
+</select></label>
+<span>表示テスト用。記録は保存されません。</span>
+</header>
+<!-- No allow-same-origin. Test runs cannot change the player's real save. -->
+<iframe width="390" height="844" sandbox="allow-scripts" title="テスト中の画面" src="../index.html"></iframe>
+<script>
+const size=document.querySelector('select'),frame=document.querySelector('iframe');
+function resize(){[frame.width,frame.height]=size.value.split('×')}
+size.onchange=resize;
+resize();
+</script>
+</html>

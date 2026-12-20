@@ -285,7 +285,7 @@
    modal('おかえり、プロデューサー',pix(['sleep','dream','cat'][s.mode])+
     '<div class="center"><h3>'+time(r.ms)+' のあいだ、'+Idle.modes[s.mode]+'</h3><div class="big green">+'+r.gain+' EXP</div><p>'+Idle.stats[s.mode]+' +'+r.skill+'　／　Lv.'+Idle.level(s)+'</p>'+
     '<p>「私、一歩も動いてないよ。えらい？」</p><small>留守中の成長は１回８時間まで</small></div><button class="gold full" id="welcome">続きを読む</button>','away');
-   $('body').querySelector('canvas').classList.add('grave');$('welcome').onclick=close
+   $('welcome').onclick=close
  }
  const openTest=setupLab(()=>s,{
    lost:r=>death(r),
