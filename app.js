@@ -8,7 +8,7 @@
    return (t>=3600?Math.floor(t/3600)+'時間':'')+(t>=60?Math.floor(t/60)%60+'分':'')+(t%60)+'秒'
  };
  const key='garashia.idle-days.v2',legacyKey='garashia.idle-days.v1';
- let s,saved='',writable=true,unknown=false,migrated=false,other=false,lastSave=0,dirty=false;
+ let s,saved='',writable=true,unknown=false,migrated=false,other=false,lastSave=0,dirty=false,leaving=false;
  try{
    saved=localStorage.getItem(key)||'';
    const old=saved?'':localStorage.getItem(legacyKey);
@@ -20,7 +20,7 @@
  let optionsShown='',audio=null,menuReady=false;
  const reduced=()=>s.settings.still||matchMedia('(prefers-reduced-motion:reduce)').matches;
  function save(force=false){
-   if(!writable||other)return;
+   if(!writable||other||leaving)return;
    try{
      if(!force&&(localStorage.getItem(key)||'')!==saved){conflict();return}
      const json=JSON.stringify(s);
@@ -28,10 +28,16 @@
    }catch{writable=false}
  }
  function conflict(){
-   if(other)return;
-   other=true;open('conflict')
+   if(other||leaving)return;
+   other=true;
+   if(page!=='idle')open('conflict')
  }
- window.addEventListener('storage',e=>{if(e.key===key&&e.newValue!==saved)conflict()});
+ // A queued storage event can describe the *previous* document's last save.
+ // Only the current value matters when deciding which tab may keep writing.
+ window.addEventListener('storage',e=>{
+   if(!writable||other||leaving||e.key!==key)return;
+   try{if((localStorage.getItem(key)||'')!==saved)conflict()}catch{writable=false}
+ });
  function tick(){
    if(other)return;
    const r=Idle.tick(s,Date.now());
@@ -297,7 +303,7 @@
    }
  });
  function wake(){
-   if(other)return;
+   if(other||leaving)return;
    if(document.hidden){autoPlay(false);tick();save();return}
    try{if(writable&&(localStorage.getItem(key)||'')!==saved){conflict();return}}catch{writable=false}
    const r=tick();
@@ -308,8 +314,11 @@
    save()
  }
  document.addEventListener('visibilitychange',wake);
- window.addEventListener('pagehide',()=>{if(!document.hidden)tick();save()});
- window.addEventListener('pageshow',e=>{if(e.persisted)wake()});
+ window.addEventListener('pagehide',()=>{
+   if(!document.hidden){tick();save()}
+   leaving=true
+ });
+ window.addEventListener('pageshow',e=>{if(e.persisted){leaving=false;wake()}});
  open('idle');save();
  setInterval(()=>{
    if(other||document.hidden)return;
