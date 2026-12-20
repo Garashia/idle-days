@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15203c">
+<title>あいどる日和 ｜ 動いたら世代交代の放置ノベルRPG</title>
+<meta name="description" content="お昼寝で育つ、海待駅のあいどる・ナギ。ジョインドールの関節は合計45度まで。海辺の世代交代ノベルRPG。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c2545'/%3E%3Cpath d='M15 3h3v6h3v3h8v3h-3v3h-3v8h-4v-3h-6v3H9v-8H6v-3H3v-3h8V9h4Z' fill='%23ffcc60'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/sleep.webp" as="image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+ <div class="scene" id="scene">
+  <img id="art" src="assets/sleep.webp" alt="海の見える駅の机で、黄色いパーカーのナギと猫がお昼寝中" draggable="false">
+  <div id="dust" aria-hidden="true"></div>
+  <div id="snore" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></div>
+ </div>
+ <header>
+   <div class="banner">
+    <h1><canvas data-pix="moon" aria-hidden="true"></canvas><span>あいどる<em>日和</em></span></h1>
+    <button class="chapter" id="chapBtn" aria-label="物語と結末を開く"><span id="episode">第１話</span><b id="subtitle">あいどる、寝ています</b></button>
+   </div>
+   <nav aria-label="ゲームメニュー">
+    <button class="navbutton" id="skills" title="才能を育てる" aria-label="才能を育てる"><canvas data-pix="star"></canvas><span>才能</span><b id="stars">0</b></button>
+    <button class="navbutton" id="diary" aria-label="記録帳" title="記録帳"><svg viewBox="0 0 24 24"><path d="M3 5h6l3 2 3-2h6v14h-6l-3 2-3-2H3ZM12 7v14M6 9h3M6 13h3M15 9h3M15 13h3"/></svg></button>
+    <button class="navbutton" id="audio" title="音の切り替え" aria-pressed="false" aria-label="サウンド"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="mute" d="m16 9 5 6m0-6-5 6"/><path class="on" d="M16 9v6M19 6l2 3v6l-2 3"/></svg></button>
+    <button class="navbutton" id="settings" title="設定と遊び方" aria-label="設定と遊び方"><svg viewBox="0 0 24 24"><path d="M9 3h6v3l2 1 3-1 2 5-3 1v2l2 2-3 4-3-2-1 3H9l-1-3-3 2-3-4 3-2v-2l-3-1 2-5 3 1 2-1Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+   </nav>
+ </header>
+ <aside id="notice" role="status" hidden></aside>
+ <div class="bottom">
+  <div class="wrap">
+   <section class="dialogue" id="dialogue" aria-label="物語">
+    <div class="nameplate"><canvas data-pix="star"></canvas><span id="who">ナギ</span></div>
+    <div class="tools"><button id="auto" aria-pressed="false"><svg viewBox="0 0 15 12"><path d="M1 1 7 6 1 11ZM8 1 14 6 8 11Z"/></svg>オート</button><button id="backlog"><svg viewBox="0 0 16 14"><path d="M1 1h14v2H1zm0 5h14v2H1zm0 5h10v2H1z"/></svg>ログ</button></div>
+    <button id="next" aria-label="物語を進める"><span id="line" aria-live="polite"></span><span class="more" id="more"><span id="nextLabel">次へ</span><i></i></span></button>
+    <div id="answers" hidden></div>
+   </section>
+   <section class="dock" aria-label="ナギの育成">
+    <button class="status" id="status" aria-label="ナギの成長と才能">
+      <span class="portrait"><canvas data-pix="face"></canvas></span>
+      <span class="meters">
+       <span class="stats"><b id="generation">初代</b><strong id="level">Lv.1</strong><span id="income">+1 EXP/秒</span></span>
+       <span class="xp"><i id="bar"></i></span>
+       <span class="now"><span id="role">見習いあいどる</span><span id="exp">0 / 30</span></span>
+      </span>
+    </button>
+    <div class="modeGroup" role="group" aria-label="夢の育成方針">
+     <button data-mode="0" aria-pressed="true" class="mode"><canvas data-pix="sleep"></canvas><span><b>お昼寝</b><small>安眠 <strong id="stat0">0</strong></small></span></button>
+     <button data-mode="1" aria-pressed="false" class="mode"><canvas data-pix="dream"></canvas><span><b>空を眺める</b><small>空想 <strong id="stat1">0</strong></small></span></button>
+     <button data-mode="2" aria-pressed="false" class="mode"><canvas data-pix="cat"></canvas><span><b>猫とひと休み</b><small>なごみ <strong id="stat2">0</strong></small></span></button>
+    </div>
+    <button class="trialButton" id="station"><svg viewBox="0 0 34 40" aria-hidden="true"><path d="M16 11v14M4 14l12 4 13-4M9 36l7-11 9 11" stroke="#32233a" stroke-width="4" stroke-linecap="round" fill="none"/><g stroke="#32233a" stroke-width="2.5" fill="#fff2be"><circle cx="16" cy="6" r="5"/><circle cx="16" cy="18" r="3"/><circle cx="16" cy="25" r="3"/><circle cx="4" cy="14" r="3"/><circle cx="29" cy="14" r="3"/><circle cx="9" cy="36" r="3"/><circle cx="25" cy="36" r="3"/></g></svg><span>静止試験<small id="gauge">0° / 45°</small></span></button>
+   </section>
+  </div>
+ </div>
+</main>
+<dialog id="sheet" aria-labelledby="modalTitle">
+ <div class="modalhead"><h2 id="modalTitle"></h2><button id="close" aria-label="閉じる">×</button></div>
+ <div id="body"></div>
+</dialog>
+<dialog id="lab" aria-labelledby="labTitle">
+ <div class="modalhead"><h2 id="labTitle">ジョインドール静止試験</h2><button id="leave" aria-label="物語に戻る">×</button></div>
+ <div class="labcontent">
+  <div class="playfield">
+    <canvas id="field" width="560" height="424" aria-label="走る足場のナギ。光る関節をドラッグして回転できます"></canvas>
+    <div class="testHud"><span id="genLabel"></span><button id="motor" aria-pressed="true">足場を止める</button></div>
+    <p class="help">光る点をドラッグして関節を曲げよう</p>
+  </div>
+  <div class="exam">
+   <div class="warning" id="rule"><strong>関節の合計</strong><b id="degrees">0.0°</b></div>
+   <div class="limit"><div id="meter"></div><i id="zone"></i></div>
+   <p class="warn">45°を超えると即死・世代交代</p>
+   <div id="jointRows" aria-label="関節の選択"></div>
+   <div class="adjust"><button data-add="-5">−5°</button><button data-add="-1">−1°</button><button id="straight">直立</button><button data-add="1">+1°</button><button data-add="5">+5°</button></div>
+   <div id="mission">
+    <div id="tests"></div>
+    <strong id="aim"></strong><small id="prize"></small><div class="hold"><i id="hold"></i></div>
+   </div>
+   <p class="safe">足場の移動は安全。関節ごとに初期角からのずれを足します。左右の回転は相殺しません。</p>
+  </div>
+ </div>
+</dialog>
+<noscript>プレイには JavaScript を有効にしてください。</noscript>
+<script src="story.js"></script>
+<script src="game.js"></script>
+<script src="pixel.js"></script>
+<script src="trial.js"></script>
+<script src="app.js"></script>
+</body></html>
