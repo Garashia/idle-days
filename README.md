@@ -38,3 +38,9 @@
 HTML、CSS、JavaScriptのみで動作する静的サイトです。人形は figure.js で生成する立体メッシュです。duel.js は10関節の慣性、重力、ばね、減衰、足場の加速度、接触による反力を1/120秒刻みで計算します。stage.js は入力と描画、死亡した人形の崩れ方を扱います。game.js に育成と判定、story.js に文章、app.js に画面と保存処理があります。
 
 Node.js 22以降で `node --test tests/*.test.cjs` を実行できます。[画面サイズの確認用ページ](tests/viewports.html) ではセーブを無効にしています。
+
+## 制作について / AI-generated project
+
+本プロジェクトは、Garashia の指示に基づき、ChatGPT（OpenAI）が生成・実装しました。
+
+This project was generated and developed by ChatGPT (OpenAI) following Garashia's directions.
