@@ -165,7 +165,7 @@ dialog::backdrop{background:#060b21aa;backdrop-filter:blur(5px)}
  .banner{padding-top:4px}
  .chapter{font-size:.78rem;gap:7px;padding:6px 9px;margin-top:16px;border-radius:6px;letter-spacing:0}
  .chapter span{padding-right:7px}
- #snore{left:24%;top:32%;font-size:1.75rem}
+ #snore{left:13%;top:30%;font-size:1.75rem}
  nav{gap:5px;position:absolute;right:0}.navbutton{height:39px;min-width:39px;border-radius:8px;box-shadow:inset 0 0 0 1px #8fa1bd,0 2px #13182e}
  #skills{padding:0 7px;gap:5px}
  #skills b{font-size:1rem}#skills span{display:none}
@@ -175,7 +175,7 @@ dialog::backdrop{background:#060b21aa;backdrop-filter:blur(5px)}
  .tools{right:11px;top:6px}.tools button{padding:9px 7px;font-size:.79rem}
  .tools svg{width:12px}
  #next{padding:38px 22px 32px;align-items:flex-start}
- #line{font-size:clamp(1rem,4.25vw,1.16rem);line-height:1.6;letter-spacing:.018em;max-width:100%}
+ #line{font-size:clamp(1rem,4.25vw,1.16rem);line-height:1.6;letter-spacing:.018em;max-width:100%;text-wrap:balance}
  .more{font-size:.85rem;right:24px;bottom:14px}.more i{width:13px;height:9px}
  #answers{flex-direction:column;gap:6px;padding:39px 16px 17px}#answers button{min-height:41px;width:100%;padding:7px 4px;font-size:.93rem}
  #answers button small{display:inline;margin-left:6px}
@@ -190,7 +190,7 @@ dialog::backdrop{background:#060b21aa;backdrop-filter:blur(5px)}
  .trialButton{font-size:.97rem;gap:4px}.trialButton svg{display:block;width:23px}
  .trialButton small{margin-top:2px;font-size:.85rem}
  #notice{top:calc(var(--top) + 92px);max-width:94%;font-size:.83rem}
- .labcontent{display:block}.playfield{height:33dvh;min-height:211px}
+ .labcontent{display:block}.playfield{height:32vh;height:clamp(178px,93dvh - 460px,38dvh);min-height:0}
  .testHud{inset:6px 7px auto}.testHud>*,#motor{font-size:.79rem;padding:6px}
  .help{font-size:.8rem;bottom:6px}
  .exam{padding:10px 12px;gap:6px}
@@ -205,6 +205,13 @@ dialog::backdrop{background:#060b21aa;backdrop-filter:blur(5px)}
 }
 @media(max-width:405px){.portrait{display:none}.stats strong{font-size:1rem}.mode{font-size:.83rem}}
 @media(max-width:365px){.navbutton{height:35px;min-width:34px}#skills{padding:0 4px}.trialButton svg{display:none}.stats #income{font-size:.73rem}.now{font-size:.7rem;gap:2px}.mode{font-size:.8rem}.tabs button{font-size:.78rem}}
+@media(max-width:345px){
+ h1 canvas{display:none}
+ .navbutton{min-width:33px}nav{gap:4px}#skills b{font-size:.89rem}
+ .stats b{font-size:.78rem}.stats strong{font-size:.86rem}.stats #income{font-size:.69rem}
+ .chapter{font-size:.72rem;margin-top:13px}
+ #next{padding-inline:18px}
+}
 @media(max-height:750px) and (orientation:portrait){:root{--row:143px;--talk:143px;--pad:12px}.dock{grid-template-rows:56px 1fr;gap:10px}.mode{gap:2px}.mode canvas{width:26px}#line{line-height:1.48;font-size:1rem}}
 @media(max-height:600px) and (orientation:landscape){
  :root{--row:60px;--talk:85px;--pad:10px;--bottom:max(8px,env(safe-area-inset-bottom));--side:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));--top:10px}
@@ -223,6 +230,27 @@ dialog::backdrop{background:#060b21aa;backdrop-filter:blur(5px)}
  .stats strong{font-size:.9rem}.now,.stats #income,.now #exp{font-size:.73rem}
  .labcontent{display:grid;grid-template-columns:1fr 1fr}.playfield{position:sticky;top:50px;height:calc(90dvh - 50px);min-height:245px}
  .modalhead{padding:6px 13px}.exam{padding:8px 10px}
+}
+/* Keep the doll, controls and hold target in view while adjusting a pose. */
+@media(max-width:740px),(max-height:600px) and (orientation:landscape){
+ #jointRows{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ #jointRows button{flex-direction:column;font-size:.8rem;justify-content:center;gap:3px;min-height:46px;padding:4px 0}
+ #jointRows b{font-size:.86rem;letter-spacing:-.04em}
+ #mission{padding-bottom:3px}
+}
+@media(max-width:740px) and (max-height:670px),(max-height:600px) and (orientation:landscape){
+ #lab{max-height:96dvh}
+ #lab .modalhead{padding:5px 12px}
+ .exam{padding:6px 9px;gap:4px}
+ .warning{font-size:.88rem}.warning b{font-size:1.3rem}
+ .limit{height:12px}
+ .warn,.safe,#prize{font-size:.75rem}
+ #jointRows button{min-height:43px;gap:1px}
+ .adjust button,#tests button{font-size:.81rem;padding:5px 1px;min-height:34px}
+ #mission{padding:4px 0}#aim{font-size:.85rem;margin:3px 0 0}
+ .hold{height:7px;margin-top:3px}
+ .help{font-size:.75rem;bottom:4px}
+ .testHud{inset:5px 6px auto}.testHud>*,#motor{font-size:.73rem;padding:6px}
 }
 @media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}}
 body.still *,body.still *:after{animation:none!important;transition:none!important}
