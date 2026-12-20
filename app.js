@@ -1,348 +1,327 @@
 (()=>{
  'use strict';
- const $=id=>document.getElementById(id);
- const key='garashia.idle-days.v1';
- const pics=['assets/sleep.webp','assets/dream.webp','assets/cat.webp','assets/train.webp'];
- const alt=['海の見える駅で猫と昼寝するナギ','夕焼けのホームで紙飛行機を見上げるナギ','ランプの下で猫を抱くナギ','空を走る列車の中で切符を見せるナギ'];
- const {chapters,ends}=Tale;
- let s,storage=true,saved='',invalid=false,oldTab=false;
+ const $=id=>document.getElementById(id),screen=$('screen'),desk=$('desk'),stage=$('stage'),details=$('details');
+ const text=(id,s)=>{const el=$(id);if(el&&el.textContent!==String(s))el.textContent=s};
+ const enc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+ const seconds=ms=>{
+   const t=Math.floor(ms/1000);
+   return (t>=3600?Math.floor(t/3600)+'時間':'')+(t>=60?Math.floor(t/60)%60+'分':'')+(t%60)+'秒'
+ };
+ const key='garashia.idle-days.v2',legacyKey='garashia.idle-days.v1';
+ let s,saved='',writable=true,unknown=false,migrated=false,other=false,lastSave=0,dirty=false;
  try{
    saved=localStorage.getItem(key)||'';
-   if(saved)s=Idle.decode(saved)
- }catch{invalid=!!saved;storage=false}
+   const old=saved?'':localStorage.getItem(legacyKey);
+   if(saved||old)s=Idle.decode(saved||old);
+   migrated=!!old
+ }catch{unknown=!!saved;writable=false}
  if(!s){s=Idle.newGame();s.settings.still=matchMedia('(prefers-reduced-motion:reduce)').matches}
- const bonus=Idle.tick(s,Date.now());
- const t=(id,text)=>{const el=$(id);if(el.textContent!==String(text))el.textContent=text};
- const show=$('sheet'),lab=$('lab');
- let auto=false,page='',toast=0,clock=0,glyphs=[],reading=false,autoAt=0,displayed='',scene=-1,editing=false,lastSave=0;
- const time=ms=>{
-   const sec=Math.floor(ms/1000);
-   return (sec>=3600?Math.floor(sec/3600)+'時間':'')+(sec>=60?Math.floor(sec/60)%60+'分':'')+sec%60+'秒'
- };
- function notify(str){
-   clearTimeout(toast);t('notice',str);$('notice').hidden=false;
-   toast=setTimeout(()=>{$('notice').hidden=true},2400)
- }
+ let bonus=Idle.tick(s,Date.now()),page='idle',tab='stats',auto=false,autoAt=0,typing=false,typeTimer,tipTimer;
+ let optionsShown='',audio=null,menuReady=false;
+ const reduced=()=>s.settings.still||matchMedia('(prefers-reduced-motion:reduce)').matches;
  function save(force=false){
-   if(oldTab||!storage)return;
+   if(!writable||other)return;
    try{
      if(!force&&(localStorage.getItem(key)||'')!==saved){conflict();return}
-     const json=JSON.stringify(s);localStorage.setItem(key,json);saved=json;lastSave=Date.now()
-   }catch{storage=false;notify('保存できません。設定から記録を書き出せます')}
+     const json=JSON.stringify(s);
+     localStorage.setItem(key,json);saved=json;lastSave=Date.now();dirty=false
+   }catch{writable=false}
  }
  function conflict(){
-   if(oldTab)return;
-   oldTab=true;setAuto(false);
-   if(lab.open)lab.close();if(show.open)show.close();
-   modal('別のタブで記録が更新されました','<p>古い状態で上書きしないよう、この画面の進行を止めています。</p><button class="gold full" id="refresh">最新の記録で再開</button>','conflict',false);
-   $('refresh').onclick=()=>location.reload()
+   if(other)return;
+   other=true;open('conflict')
  }
  window.addEventListener('storage',e=>{if(e.key===key&&e.newValue!==saved)conflict()});
- // The little station tune, effects and final descending whistle are made here.
- let audio,master,music=0,beat=0;
- function note(midi,dur=.3,amp=.08,delay=0,wave='sine'){
-   if(!s.settings.sound||!audio||audio.state!=='running')return;
-   const n=audio.createOscillator(),gain=audio.createGain(),at=audio.currentTime+delay;
-   n.type=wave;n.frequency.value=440*2**((midi-69)/12);
-   gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(amp,at+.012);
-   gain.gain.exponentialRampToValueAtTime(.0001,at+dur);
-   n.connect(gain);gain.connect(master);n.start(at);n.stop(at+dur+.01)
+ function tick(){
+   if(other)return;
+   const r=Idle.tick(s,Date.now());
+   if(r?.levels&&page==='read')tip('Lv.'+Idle.level(s)+'　'+Idle.rank(Idle.level(s)));
+   return r
  }
- function fx(type){
-   const seq={click:[80],pick:[67,74],death:[64,60,57,49,38],level:[72,76,79,84],won:[69,74,78,81],birth:[55,62,67,71,74],end:[62,69,74,78,81,86]}[type]||[74];
-   seq.forEach((n,i)=>note(n,seq.length===1?.12:.64,.095,.105*i,'triangle'))
- }
- function tune(){
-   if(document.hidden||!s.settings.sound||oldTab)return;
-   const progression=[[50,57,66],[47,54,62],[43,50,59],[45,52,61]],melody=[78,81,76,74,71,74,69,0,66,71,74,78,76,73,69,0,74,78,81,86,83,81,78,74,71,74,78,76,73,69,62,0];
-   const triad=progression[Math.floor(beat/8)%4],n=melody[beat%melody.length];
-   if(beat%2===0)note(triad[(beat%8)/2===3?1:(beat%8)/2],1.7,.055,0,'triangle');
-   if(n&&beat%2===0)note(n,1.34,.055);
-   if(n&&beat%4===3)note(n,1.24,.031,.04);
-   beat++
- }
- function enableSound(){
+ function sound(hz=426,duration=.11){
    if(!s.settings.sound)return;
    try{
-     if(!audio){
-       audio=new (window.AudioContext||window.webkitAudioContext)();master=audio.createGain();master.connect(audio.destination);
-     }
-     master.gain.value=.64;
+     const Ctx=window.AudioContext||window.webkitAudioContext;
+     if(!audio)audio=new Ctx();
      if(audio.state==='suspended')audio.resume().catch(()=>{});
-     if(!music)music=setInterval(tune,366)
-   }catch{s.settings.sound=false;notify('この環境では音を再生できません')}
+     const a=audio.createOscillator(),b=audio.createGain(),t=audio.currentTime;
+     a.frequency.value=hz;b.gain.value=.055;b.gain.exponentialRampToValueAtTime(.0001,t+duration);
+     a.connect(b);b.connect(audio.destination);a.start();a.stop(t+duration)
+   }catch{s.settings.sound=false}
  }
- document.addEventListener('pointerdown',enableSound,{passive:true});
- document.addEventListener('keydown',enableSound);
- function sound(){
-   s.settings.sound=!s.settings.sound;
-   if(s.settings.sound){enableSound();fx('pick')}
-   else if(master){master.gain.value=0;clearInterval(music);music=0}
-   prefs();save()
+ function tip(message,ms=3500){
+   clearTimeout(tipTimer);
+   const e=$('notice');e.hidden=!message;
+   if(message){e.textContent=message;tipTimer=setTimeout(()=>{e.hidden=true},ms)}
  }
- function prefs(){
-   document.body.classList.toggle('still',s.settings.still);
-   $('audio').setAttribute('aria-pressed',s.settings.sound);
-   for(const id of ['sound','fast','still'])if($('pref'+id)){
-     t('pref'+id,s.settings[id]?'ON':'OFF');$('pref'+id).setAttribute('aria-pressed',s.settings[id])
+ function summary(){
+   const lv=Idle.level(s),xp=Math.floor(s.xp-Idle.lvBase(lv)),amount=Idle.lvBase(lv+1)-Idle.lvBase(lv);
+   text('generation','第'+s.gen+'代');text('level','Lv.'+lv);
+   text('exp',lv<99?xp+' / '+amount+' EXP':'MAX');
+   if(page==='grow'){
+     text('points',s.stars);
+     text('rank',Idle.rank(lv));
+     Idle.stats.forEach((_,i)=>{
+       text('stat'+i,Idle.mastery(s,i));$('up'+i).disabled=s.stars<1||s.skills[i]===5
+     })
    }
  }
- function drawScene(){
-   if(s.art===scene)return;
-   scene=s.art;
-   const a=$('art');a.src=pics[scene];a.alt=alt[scene];a.classList.remove('change');
-   void a.offsetWidth;a.classList.add('change');$('snore').hidden=scene!==0
+ function autoPlay(on){
+   auto=on;
+   $('auto').setAttribute('aria-pressed',on);
+   text('auto',on?'自動停止':'自動');
+   autoAt=performance.now()+2300
  }
- function update(){
-   const lv=Idle.level(s),xp=Math.floor(s.xp-Idle.lvBase(lv)),need=Idle.lvBase(lv+1)-Idle.lvBase(lv);
-   t('generation',s.gen===1?'初代':'第'+s.gen+'代');t('level','Lv.'+lv);
-   t('income',lv<99?'+'+Number(Idle.rate(s).toFixed(2))+' EXP/秒':'MAX');
-   t('exp',lv<99?xp+' / '+need:'MAX');t('role',Idle.rank(lv));t('stars',s.stars);
-   $('bar').style.transform='scaleX('+(lv<99?xp/need:1)+')';
-   $('status').setAttribute('aria-label','第'+s.gen+'代、レベル'+lv+'、経験値'+xp+'、才能の育成');
-   t('gauge',Idle.angleTotal(s)+'° / 45°');
-   document.querySelectorAll('[data-mode]').forEach((b,i)=>{
-     t('stat'+i,Idle.mastery(s,i));b.setAttribute('aria-pressed',i===s.mode)
-   });
-   if(page==='skills'&&show.open){
-     t('points',s.stars);
-     Idle.stats.forEach((_,i)=>{$('learn'+i).disabled=s.stars<1||s.skills[i]===5})
-   }
+ function stopType(){
+   clearInterval(typeTimer);typing=false
  }
- function stepTime(now=Date.now(),alerts=true){
-   if(oldTab)return null;
-   const res=Idle.tick(s,now);
-   if(res?.levels&&alerts&&!lab.open&&!show.open){notify('Lv.'+Idle.level(s)+'　'+Idle.rank(Idle.level(s))+'！');fx('level')}
-   return res
+ function complete(){
+   if(!typing)return;
+   stopType();
+   const str=Idle.read(s).text;
+   $('line').textContent=str;autoAt=performance.now()+Math.max(1900,str.length*78)
  }
- function setAuto(value){
-   auto=value;
-   $('auto').setAttribute('aria-pressed',value);autoAt=performance.now()+2100
+ function type(str,animate){
+   stopType();autoAt=performance.now()+Math.max(1900,str.length*78);
+   if(!animate||s.settings.fast||reduced()){text('line',str);return}
+   const chars=Array.from(str);let i=0;
+   const span=document.createElement('span'),rest=document.createElement('span');
+   rest.style.visibility='hidden';rest.setAttribute('aria-hidden','true');rest.textContent=str;
+   $('line').replaceChildren(span,rest);typing=true;
+   typeTimer=setInterval(()=>{
+     i++;
+     if(i>=chars.length){$('line').replaceChildren();complete();return}
+     span.textContent=chars.slice(0,i).join('');rest.textContent=chars.slice(i).join('')
+   },28)
  }
- function finish(){
-   if(!reading)return;
-   reading=false;clearInterval(clock);$('line').textContent=displayed;$('line').setAttribute('aria-live','polite');autoAt=performance.now()+Math.max(1800,glyphs.length*78)
- }
- function type(text,animate){
-   clearInterval(clock);displayed=text;glyphs=Array.from(text);reading=true;
-   if(!animate||s.settings.fast||s.settings.still)return finish();
-   // Reserve space for the whole line so the dialogue and controls do not jump.
-   const textNode=document.createElement('span'),rest=document.createElement('span');
-   rest.style.visibility='hidden';rest.setAttribute('aria-hidden','true');
-   $('line').replaceChildren(textNode,rest);$('line').setAttribute('aria-live','off');
-   let n=0;
-   const render=()=>{
-     n++;textNode.textContent=glyphs.slice(0,n).join('');rest.textContent=glyphs.slice(n).join('');
-     if(n>=glyphs.length){finish();$('line').setAttribute('aria-live','polite')}
-   };
-   render();if(reading)clock=setInterval(render,29)
- }
- const choiceNames=['安眠','空想','なごみ'];
- let offered='';
- function gate(){
-   const line=Idle.read(s);
-   if(line.kind==='choice'&&s.chapter===chapters.length-1&&offered!==line.choices.map(a=>a[0]).join())return renderStory(false);
+ function gate(line=Idle.read(s)){
    if(line.kind!=='gate')return;
-   const left=Idle.lvBase(line.lv)-s.xp;
-   const sub=line.ready?'続きが読めます':'Lv.'+line.lv+'で解放　あと約'+Math.ceil(left/Idle.rate(s))+'秒';
-   t('line','第'+(s.chapter+2)+'話　'+line.text+'\n'+sub);
-   t('nextLabel',line.ready?'次の話へ':'育成する');$('next').setAttribute('aria-label',line.ready?'次の話へ':'育成する')
+   const wait=Math.max(0,Math.ceil((Idle.lvBase(line.lv)-s.xp)/Idle.rate(s)));
+   text('line','第'+(s.chapter+2)+'話　'+line.text+'\n'+(line.ready?'次の話が読めます。':'最高 Lv.'+line.lv+' で解放。あと約 '+wait+' 秒。'));
+   text('more',line.ready?'次の話へ →':'育成へ →');
+   $('next').setAttribute('aria-label',line.ready?'次の話へ':'育成へ')
  }
- function renderStory(animate=true){
-   finish();const line=Idle.read(s);
-   t('episode','第'+(s.chapter+1)+'話');t('subtitle',chapters[s.chapter].title);t('who',line.who);
-   const choose=line.kind==='choice';
-   const btn=$('next'),box=$('answers');
+ function story(animate=false){
+   stopType();
+   const line=Idle.read(s),choose=line.kind==='choice',btn=$('next'),box=$('choices');
    btn.hidden=choose;box.hidden=!choose;box.replaceChildren();
-   t('nextLabel','次へ');btn.setAttribute('aria-label','物語を進める');
+   text('chapter','第'+(s.chapter+1)+'話　'+Tale.chapters[s.chapter].title);
+   text('who',line.who);text('more','次へ →');btn.setAttribute('aria-label','物語を進める');
+   $('auto').disabled=choose||line.kind==='end';
    if(choose){
-     setAuto(false);
-     offered=line.choices.map(a=>a[0]).join();
+     autoPlay(false);optionsShown=line.choices.map(x=>x[0]).join();
      for(const [i,name] of line.choices){
-       const b=document.createElement('button');b.textContent=name;
-       const sub=document.createElement('small');sub.textContent=s.chapter===6?(i===3?'継承の結末':choiceNames[i]+'の結末'):choiceNames[i]+' +3';
-       b.appendChild(sub);if(i===3)b.classList.add('rare');
-       b.onclick=()=>advance(i);box.appendChild(b)
+       const b=document.createElement('button'),small=document.createElement('span');
+       b.textContent=name;
+       small.textContent=s.chapter===6?(i===3?'継承':Idle.stats[i]):Idle.stats[i]+' ＋3';
+       b.appendChild(small);b.onclick=()=>advance(i);box.appendChild(b)
      }
-   }else if(line.kind==='gate'){gate();autoAt=performance.now()+1600}
-   else if(line.kind==='end'){
-     setAuto(false);t('line','終幕　「'+line.text+'」\n第'+s.gen+'代 ナギ　　最高 Lv.'+s.peak);
-     t('nextLabel','結末を見る');btn.setAttribute('aria-label','結末を見る')
-   }else type(line.text,animate);
-   drawScene();update()
+   }else if(line.kind==='end'){
+     autoPlay(false);text('line','「'+line.text+'」\n第'+s.gen+'代　最高 Lv.'+s.peak);text('more','結末と周回 →');
+     btn.setAttribute('aria-label','結末と周回')
+   }else if(line.kind==='gate'){gate(line);autoAt=performance.now()+1600}
+   else type(line.text,animate);
+   $('reading').scrollTop=0
  }
  function advance(pick){
-   if(lab.open||show.open||s.receipt||oldTab)return;
-   if(reading){finish();return}
-   stepTime();
-   const line=Idle.read(s);
-   if(line.kind==='gate'&&!line.ready){skills();return}
-   if(line.kind==='end'){diary('end');return}
+   if(page!=='read'||s.receipt||other)return;
+   if(typing){complete();return}
+   tick();const line=Idle.read(s);
+   if(line.kind==='gate'&&!line.ready){open('grow');return}
+   if(line.kind==='end'){tab='end';open('records');return}
    const result=Idle.next(s,pick);if(!result)return;
-   if(result.gain)notify(choiceNames[result.attr]+' +3　EXP +'+result.gain+'　才能 +1');
-   fx(result.ended?'end':result.levels?'level':result.gain||result.chapter?'pick':'click');
-   renderStory();save()
+   if(result.gain)tip(Idle.stats[result.attr]+' ＋3　EXP ＋'+result.gain+'　強化点 ＋1');
+   sound(result.gain?660:386);story(true);summary();save()
  }
- function modal(title,html,which,closable=true){
-   finish();setAuto(false);page=which;
-   $('close').hidden=!closable;t('modalTitle',title);$('body').innerHTML=html;Pixels.all($('body'));
-   if(!show.open)show.showModal();
-   show.scrollTop=0
- }
- function close(){if(!oldTab&&!s.receipt)show.close()}
- $('close').onclick=close;
- show.oncancel=e=>{if(s.receipt||oldTab)e.preventDefault()};
- show.addEventListener('close',()=>{if(!show.open){page='';update();gate()}});
- const pix=id=>'<canvas aria-hidden="true" data-pix="'+id+'"></canvas>';
- const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
- function skills(){
-   stepTime();
-   modal('才能を育てる','<div class="pairs"><strong class="green">第'+s.gen+'代　Lv.'+Idle.level(s)+'　'+Idle.rank(Idle.level(s))+'</strong><b>★ 才能 <span id="points">'+s.stars+'</span></b></div>'+
-   '<p class="muted">才能を１つ使うと、その夢の獲得量が毎秒 0.35 EXP 増えます。最高レベルの更新、物語の選択、試験の初合格で才能を獲得。</p>'+
-   Idle.talents.map((name,i)=>'<div class="pairs listing">'+pix(['sleep','dream','cat'][i])+'<div class="desc"><strong>'+name+'　'+s.skills[i]+'/5</strong><br><small>'+Idle.modes[i]+'　+'+Number(Idle.rate({...s,mode:i}).toFixed(2))+' EXP/秒</small></div><button class="soft" id="learn'+i+'">'+(s.skills[i]===5?'MAX':'強化')+'</button></div>').join('')+
-   '<p class="muted">安眠・空想・なごみは各方針で12秒ごとに１上昇。育てた力と選択によって物語の結末が変わります。<br>継承ボーナス　+'+Idle.legacy(s)+'%（基本速度に加算）</p><button class="gold full" id="goExam">静止試験で経験値を得る</button>','skills');
-   Idle.talents.forEach((name,i)=>{
-     $('learn'+i).onclick=()=>{
-       stepTime();if(!Idle.improve(s,i))return;
-       fx('level');save();skills();$('learn'+i).focus({preventScroll:true})
-     }
+ function growth(){
+   details.innerHTML='<div class="row first"><strong id="rank"></strong><small>継承 ＋'+Idle.legacy(s)+'%</small><b>強化点 <span id="points"></span></b></div>'+
+   '<p class="hint">どれか一つを選んで待つ。12秒ごとにその能力が1上がります。</p>'+
+   Idle.modes.map((m,i)=>'<div class="row skill"><button aria-pressed="'+(s.mode===i)+'" id="set'+i+'">'+m+'</button><div>'+
+     Idle.stats[i]+' <b id="stat'+i+'"></b><br><small>毎秒 ＋'+Number(Idle.rate({...s,mode:i}).toFixed(2))+' EXP</small></div>'+
+     '<button id="up'+i+'" aria-label="'+Idle.talents[i]+'を強化">'+Idle.talents[i]+' '+s.skills[i]+'/5 '+(s.skills[i]===5?'':'＋')+'</button></div>').join('')+
+   '<p class="hint">強化点を1使うと、その方針で毎秒得る経験値が0.35増えます。最高レベルの更新、物語の選択、試験の初合格で獲得できます。</p>'+
+   '<button class="primary" id="challenge">静止試験へ</button>';
+   Idle.modes.forEach((m,i)=>{
+     $('set'+i).onclick=()=>{tick();Idle.change(s,i);sound();save();if(!other){growth();summary()}};
+     $('up'+i).onclick=()=>{tick();if(!Idle.improve(s,i))return;sound(680);save();if(!other){growth();summary()}}
    });
-   $('goExam').onclick=()=>{show.close();enterLab()};
-   update()
+   $('challenge').onclick=()=>open('test')
  }
- function diary(tab='story'){
-   const tabs=['story','ancestry','end','log'];
-   const markup='<div class="tabs">'+['物語','歴代','結末','会話ログ'].map((name,i)=>'<button aria-pressed="'+(tab===tabs[i])+'" id="tab'+i+'">'+name+'</button>').join('')+'</div>';
-   let html='';
-   if(tab==='story'){
-     html='<p class="muted">第'+s.round+'周　最高 Lv.'+s.peak+'　累計 '+time(s.total)+'</p>'+
-       chapters.map((c,i)=>'<div class="pairs listing"><b class="'+(i===s.chapter?'green':'')+'">第'+(i+1)+'話　'+(i<=s.chapter||s.peak>=c.lv?c.title:'？？？')+'</b><small>'+(s.chapter===i?'現在':s.chapter>i?'読了':'Lv.'+c.lv)+'</small></div>').join('')+
-       '<p class="muted">開放済みの話は、ひとつ前の話を読み終えると始まります。選択肢はあなたが決めるまで待ちます。</p>'
-   }else if(tab==='ancestry'){
-     html='<p><strong>第'+s.gen+'代 ナギ　Lv.'+Idle.level(s)+'</strong>　生存 '+time(s.life)+'</p><p class="muted">歴代最高 Lv.'+s.peak+'　継承 +'+Idle.legacy(s)+'%　直近100代を記録</p>'+
-     (s.archive.length?s.archive.map(r=>'<div class="listing"><strong>第'+r.gen+'代　Lv.'+r.lv+'　'+time(r.life)+'</strong><p>'+esc(r.cause)+'</p><small>第'+(r.chapter+1)+'話　最終角度 '+Number(r.angle).toFixed(1)+'°</small></div>').join(''):'<p>まだ初代が元気に何もしていません。</p>')
+ function records(){
+   const tabs=['stats','history','end','log'];
+   let html='<div class="tabs">'+['進行','歴代','結末','履歴'].map((k,i)=>'<button id="tab'+i+'" aria-pressed="'+(tabs[i]===tab)+'">'+k+'</button>').join('')+'</div>';
+   if(tab==='stats'){
+     html+='<p>第'+s.round+'周　最高 Lv.'+s.peak+'　経過 '+seconds(s.total)+'</p>'+
+       Tale.chapters.map((c,i)=>'<div class="row"><b>第'+(i+1)+'話　'+(i<=s.chapter||s.peak>=c.lv?c.title:'……')+'</b><small>'+(i===s.chapter?'現在':i<s.chapter?'読了':'Lv.'+c.lv)+'</small></div>').join('')+
+       '<p>合格 '+s.passes+'回　'+Idle.trials.map((c,i)=>c.name+(s.medals&(1<<i)?' ✓':' —')).join('　')+'</p>'
+   }else if(tab==='history'){
+     html+='<p>第'+s.gen+'代　生存 '+seconds(s.life)+'　継承 ＋'+Idle.legacy(s)+'%</p>'+
+     (s.archive.length?s.archive.map(r=>'<div class="log"><b>第'+r.gen+'代　Lv.'+r.lv+'　'+seconds(r.life)+'　'+r.angle.toFixed(1)+'°</b>'+enc(r.cause)+'</div>').join(''):'<p>まだ初代が立っています。</p>')+
+     '<p class="hint">直近の100体を記録します。</p>'
    }else if(tab==='end'){
-     const done=Idle.read(s).kind==='end';
-     html=(done?'<img class="preview" src="'+pics[3]+'" alt="空の列車"><h3 class="seal">終幕　'+ends[s.route].name+'</h3><button id="again" class="gold full">記録を引き継いでもう一周</button>':'')+
-       ends.map((e,i)=>'<div class="listing pairs"><b>'+(s.seen&(1<<i)?'★ '+e.name:'？？？')+'</b><small>'+e.tag+'</small></div>').join('')+
-       '<p class="muted">最終話で、いちばん得意な力の結末を選べます。対応する選択を２回、または能力値12以上でも候補が増えます。<br>継承の結末は第２代以降、静止試験３種類すべての合格で開放されます。</p>'
+     if(Idle.read(s).kind==='end')html+='<p>終　「'+Tale.ends[s.route].name+'」</p><button class="primary" id="again">育成記録を引き継いで最初の話へ</button>';
+     html+=Tale.ends.map((e,i)=>'<div class="row"><b>'+(s.seen&(1<<i)?e.name:'……')+'</b><small>'+e.tag+'</small></div>').join('')+
+      '<p class="hint">能力と選択で最も得点の高い結末に加え、能力が12以上、または対応する選択が2回以上の結末も選べます。継承の結末には2代目以降で3種類の合格証が必要です。</p>'
    }else{
-     html=(s.log.length?s.log.slice().reverse().map(([name,line,c,g])=>'<div class="listing"><strong>'+esc(name)+'</strong><small>　 第'+(c+1)+'話・第'+g+'代</small><p>'+esc(line)+'</p></div>').join(''):'<p>読み終えた会話が、新しい順にここに残ります。</p>')
+     html+=s.log.length?s.log.slice().reverse().map(x=>'<div class="log"><b>'+enc(x[0])+'　 第'+(x[2]+1)+'話・第'+x[3]+'代</b>'+enc(x[1])+'</div>').join(''):'<p>読み終えた文章がここに残ります。</p>'
    }
-   modal('海待駅の記録帳',markup+html,'diary');
-   tabs.forEach((id,i)=>{$('tab'+i).onclick=()=>diary(id)});
-   if($('again'))$('again').onclick=()=>{Idle.replay(s);save();show.close();renderStory();fx('birth')}
+   details.innerHTML=html;details.scrollTop=0;
+   tabs.forEach((k,i)=>$('tab'+i).onclick=()=>{tab=k;records()});
+   if($('again'))$('again').onclick=()=>{Idle.replay(s);save();open('read')}
  }
+
  function settings(){
-   modal('設定と遊び方',
-   ['サウンド','文章を一度に表示','演出を抑える'].map((label,i)=>'<div class="pairs listing"><b>'+label+'</b><button id="pref'+['sound','fast','still'][i]+'" class="soft"></button></div>').join('')+
-   '<h3>夢の中で育てよう</h3><p>下の３つから過ごし方を選ぶと、自動で経験値と能力が増えます。閉じている間も一度に最大８時間分。会話をタップすると物語が進みます。オートは選択肢で止まります。</p>'+
-   '<h3>起きている本体は動かすべからず</h3><p>静止試験で光る点をドラッグするか、関節を選んで角度を調整。足場の移動は安全です。全関節の初期姿勢からのずれを絶対値で合計し、<b class="bad">45°を超えた瞬間に死亡</b>します。45°ちょうどなら生存です。</p>'+
-   '<p>次の世代はLv.1から。物語、能力、才能、最高到達レベル、試験の合格証は引き継ぎます。１世代ごとに基本獲得量が５%ずつ上がります（上限＋100%）。</p>'+
-   '<p class="muted">キーボードは Enter / Space で次へ、A でオート、T で試験。試験では上下で関節を選び、左右で１度、Shift 併用で５度回転。Esc で戻ります。</p>'+
-   '<h3>セーブデータ</h3><p class="muted">'+(storage?'このブラウザに自動保存中。別端末には書き出したファイルを読み込んでください。':'端末内に保存できません。終了前に書き出してください。')+'</p>'+
-   '<div class="row"><button id="export" class="soft">書き出す</button><button id="import" class="soft">読み込む</button><input type="file" id="file" accept=".json,application/json" hidden></div><p role="alert" class="bad" id="loadError"></p>'+
-   '<button class="soft full" id="new">最初から遊ぶ</button>','settings');
-   prefs();
-   $('prefsound').onclick=sound;
-   for(const opt of ['fast','still'])$('pref'+opt).onclick=()=>{s.settings[opt]=!s.settings[opt];prefs();save()};
-   $('export').onclick=()=>{
-     stepTime();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
-     a.download='idle-days-'+s.gen+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+   details.innerHTML='<h2>設定</h2>'+
+   ['操作音','文章を一度に表示','動きを抑える'].map((label,i)=>'<div class="row">'+label+'<button id="pref'+i+'" aria-label="'+label+'"></button></div>').join('')+
+   '<h3>待機</h3><p>何もしなくても成長します。画面を押すと物語が開き、もう一度人形を押すと操作を隠せます。閉じている間は1回最大8時間分まで成長します。</p>'+
+   '<h3>関節</h3><p>人形の頭・手・足などをドラッグすると回転します。10関節それぞれの初期角からのずれを絶対値で合計。45°ちょうどは生存、超えた瞬間に死亡します。元の角度に戻すと、その分もゼロに戻ります。</p>'+
+   '<p>足場の移動は数えません。静止試験では指定範囲を3秒間維持してください。次の世代はLv.1から。物語、能力、強化、合格証、最高レベルを受け継ぎ、世代ごとに基本の経験値獲得量が5%ずつ増えます（上限＋100%）。</p>'+
+   '<p class="hint">Enter / Space で物語、A で自動送り、T で試験、Esc で待機。試験では上下で関節を選択、左右で1°、Shift 併用で5°調整。</p>'+
+   '<h3>保存</h3><p class="hint">'+(writable?'このブラウザに自動保存中。別の端末には書き出したファイルで移せます。':unknown?'記録が読み取れないため上書きしていません。':'自動保存できません。閉じる前に書き出してください。')+'</p>'+
+   '<div class="controls"><button id="savefile">書き出す</button><button id="recover">読み込む</button><input id="file" type="file" accept=".json,application/json" hidden></div><p id="error" role="alert"></p>'+
+   '<div class="controls"><button id="reset">最初からやり直す</button></div>';
+   ['sound','fast','still'].forEach((k,i)=>{
+     const b=$('pref'+i);
+     const update=()=>{b.textContent=s.settings[k]?'オン':'オフ';b.setAttribute('aria-pressed',s.settings[k])};
+     b.onclick=()=>{s.settings[k]=!s.settings[k];sound();update();save()};
+     update()
+   });
+   $('savefile').onclick=()=>{
+     tick();const a=document.createElement('a');
+     const url=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
+     a.download='idle-days-'+s.gen+'.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
    };
-   $('import').onclick=()=>$('file').click();
-   $('file').onchange=async e=>{
-     const f=e.target.files[0];if(!f)return;
+   $('recover').onclick=()=>$('file').click();
+   $('file').onchange=async event=>{
+     const file=event.target.files[0];if(!file)return;
      try{
-       if(f.size>524288)throw Error();
-       const backup=Idle.decode(await f.text());
-       if(show.open&&page==='settings')replace(backup)
-     }catch{if($('loadError'))t('loadError','この記録を読み込めませんでした。現在の記録はそのままです。')}
+       if(file.size>512*1024)throw Error();
+       const json=await file.text(),next=Idle.decode(json);
+       if(page==='setup'&&!other)replace(next,JSON.parse(json).v===1)
+     }catch{text('error','このファイルを読み込めませんでした。記録は変更されていません。')}
    };
-   $('new').onclick=()=>replace(null)
+   $('reset').onclick=()=>replace(null,false)
  }
- function replace(backup){
-   modal('記録の置き換え', '<p>現在の育成記録を置き換えます。'+(backup?'第'+backup.gen+'代、Lv.'+Idle.level(backup)+'の記録に戻ります。':'世代、才能、物語、歴代の記録をすべて消去します。')+'</p><div class="row"><button class="soft" id="cancel">やめる</button><button class="gold" id="replace">'+(backup?'読み込む':'リセットする')+'</button></div>','replace');
+ function replace(next,old){
+   details.innerHTML='<h2>記録の置き換え</h2><p>'+(next?'第'+next.gen+'代、Lv.'+Idle.level(next)+'の記録を読み込みます。':'世代、能力、物語を含め、現在の育成記録を消去します。')+
+   (old?'旧版からは育成値を引き継ぎ、物語は第1話から始まります。':'')+'</p><div class="controls"><button id="cancel">やめる</button><button id="confirm" class="primary">'+(next?'記録を読み込む':'記録を消去して開始')+'</button></div>';
+   details.scrollTop=0;
    $('cancel').onclick=settings;
-   $('replace').onclick=()=>{
-     s=backup||Idle.newGame();stepTime(Date.now(),false);show.close();storage=true;save(true);
-     if(master)master.gain.value=s.settings.sound?.64:0;
-     prefs();renderStory(false);
-     if(s.receipt)death(s.archive[0]);else notify('育成を開始しました')
+   $('confirm').onclick=()=>{
+     if(other)return;
+     s=next||Idle.newGame();bonus=Idle.tick(s,Date.now());writable=true;migrated=false;unknown=false;
+     save(true);open('idle')
    }
  }
- function death(r){
-   setAuto(false);fx('death');save();update();const inherited='第'+s.gen+'代';
-   modal('世代交代',pix('grave')+
-     '<div class="center"><div>第'+r.gen+'代 ナギ　Lv.'+r.lv+'</div><div class="big bad">死亡　'+r.angle.toFixed(1)+'°</div><div class="alarm"><b>死因　'+esc(r.cause)+'</b><br><small>生存 '+time(r.life)+'　／　上限 45°</small><br>'+
-     r.values.map((n,i)=>n?Idle.joints[i][0]+' '+(Math.abs(n)/10)+'°':'').filter(Boolean).join(' ＋ ')+'</div><h3>'+inherited+'のナギが着任しました</h3>'+
-     '<p>「前任者から、動くなと聞いています」</p><p class="muted">Lv.1 から再開　継承ボーナス +'+Idle.legacy(s)+'%<br>物語・能力・才能・合格証はそのままです。</p></div>'+
-     '<div class="row"><button id="retry" class="soft">試験に戻る</button><button id="resume" class="gold">物語に戻る</button></div>','death',false);
-   const resume=again=>{s.receipt=false;save();show.close();fx('birth');renderStory(false);if(again)enterLab()};
-   $('resume').onclick=()=>resume(false);$('retry').onclick=()=>resume(true)
+ function report(){
+   const r=s.archive[0];
+   details.innerHTML='<div class="report"><h2>死亡　'+r.angle.toFixed(1)+'°</h2><p>第'+r.gen+'代　Lv.'+r.lv+'　生存 '+seconds(r.life)+'</p>'+
+     '<p>死因　'+enc(r.cause)+'</p><p class="hint">'+r.values.map((v,i)=>v?Idle.joints[i][0]+' '+(Math.abs(v)/10)+'°':'').filter(Boolean).join(' ＋ ')+'　／　上限 45°</p>'+
+     '<p>第'+s.gen+'代に交代しました。継承 ＋'+Idle.legacy(s)+'%</p><p class="hint">レベルは1から。物語・能力・強化・合格証を継承。</p>'+
+     '<div class="controls"><button id="retry">静止試験へ</button><button id="resume" class="primary">待機する</button></div></div>';
+   const resume=p=>{s.receipt=false;save();open(p)};
+   $('retry').onclick=()=>resume('test');$('resume').onclick=()=>resume('idle')
  }
- function away(r){
-   modal('おかえり、プロデューサー',pix(['sleep','dream','cat'][s.mode])+
-    '<div class="center"><h3>'+time(r.ms)+' のあいだ、'+Idle.modes[s.mode]+'</h3><div class="big green">+'+r.gain+' EXP</div><p>'+Idle.stats[s.mode]+' +'+r.skill+'　／　Lv.'+Idle.level(s)+'</p>'+
-    '<p>「私、一歩も動いてないよ。えらい？」</p><small>留守中の成長は１回８時間まで</small></div><button class="gold full" id="welcome">続きを読む</button>','away');
-   $('welcome').onclick=close
+ function hide(){
+   if(other||page==='fall')return;
+   if(page==='receipt'){s.receipt=false;save()}
+   open('idle')
  }
- const openTest=setupLab(()=>s,{
-   lost:r=>death(r),
-   changed:()=>{update();editing=true},
-   won:r=>{fx('won');save();update()}
+ function open(to){
+   if(other)to='conflict';
+   else if(s.receipt&&to!=='fall'&&to!=='idle')to='receipt';
+   page=to;stopType();autoPlay(false);tip('');
+   const blank=to==='idle'||to==='fall';
+   const sub=!blank&&!['read','test'].includes(to);
+   screen.dataset.mode=sub?'details':to;
+   desk.hidden=blank;
+   $('overview').hidden=to==='conflict'||to==='receipt';
+   $('nav').hidden=$('overview').hidden;
+   $('reading').hidden=to!=='read';$('lab').hidden=to!=='test';details.hidden=!sub;
+   stage.setAttribute('aria-label',blank?'白いラグドール。タップして物語と操作を開く':to==='test'?'白いラグドール。手足をドラッグして角度を調整':'操作を隠す');
+   stage.setAttribute('aria-expanded',!blank);
+   document.querySelectorAll('[data-page]').forEach(el=>{
+     if(el.dataset.page===to)el.setAttribute('aria-current','page');
+     else el.removeAttribute('aria-current')
+   });
+   if(to==='read')story();
+   if(to==='grow')growth();
+   if(to==='records')records();
+   if(to==='setup')settings();
+   if(to==='receipt')report();
+   if(to==='conflict'){
+     details.innerHTML='<p>別のタブで記録が更新されました。</p><button class="primary" id="reload">最新の記録で再開</button>';
+     $('reload').onclick=()=>location.reload()
+   }
+   if(!blank)summary();
+   if(to==='read'){
+     if(!writable)tip('自動保存を停止中。設定から書き出せます。');
+     else if(migrated){tip('旧版の育成値を継承しました。物語は第1話からです。',5000);migrated=false}
+     else if(bonus?.ms>=30000){tip('待機 '+seconds(bonus.ms)+'　＋'+bonus.gain+' EXP');bonus=null}
+   }
+   details.scrollTop=0;
+   if(to!=='fall'&&menuReady)view.show(to==='test');
+   if(blank&&desk.contains(document.activeElement))document.activeElement.blur()
+ }
+ const view=makeStage(()=>s,{
+   locked:()=>other,
+   toggle:()=>{if(page==='idle')open('read');else hide()},
+   before:tick,
+   changed:()=>{dirty=true},
+   won:()=>{sound(659,.3);summary();save()},
+   died:()=>{sound(107,.52);open('fall');save()},
+   report:()=>open('receipt')
  });
- function enterLab(){if(oldTab||s.receipt)return;finish();setAuto(false);fx('pick');openTest()}
- $('station').onclick=enterLab;
- lab.addEventListener('close',()=>{save();gate();update()});
- $('skills').onclick=skills;$('status').onclick=skills;
- $('diary').onclick=()=>diary('ancestry');$('chapBtn').onclick=()=>diary();$('backlog').onclick=()=>diary('log');
- $('settings').onclick=settings;$('audio').onclick=sound;
+ menuReady=true;
+ $('hide').onclick=hide;
  $('next').onclick=()=>advance();
- $('auto').onclick=()=>{if(['choice','end'].includes(Idle.read(s).kind)){notify('選択肢ではオートが止まります');return}setAuto(!auto);fx('click')};
- document.querySelectorAll('[data-mode]').forEach((b,i)=>{
-   b.onclick=()=>{
-     stepTime();Idle.change(s,i);drawScene();update();save();fx('pick');
-     notify(Idle.modes[i]+'　'+Idle.stats[i]+'育成中　+'+Number(Idle.rate(s).toFixed(2))+' EXP/秒')
-   }
+ $('log').onclick=()=>{tab='log';open('records')};
+ $('auto').onclick=()=>autoPlay(!auto);
+ document.querySelectorAll('[data-page]').forEach(el=>el.onclick=()=>{
+   if(el.dataset.page==='records')tab='stats';
+   open(el.dataset.page)
  });
  document.addEventListener('keydown',e=>{
-   if(oldTab||e.ctrlKey||e.altKey||e.metaKey||lab.open||show.open||e.repeat)return;
-   if(e.code==='KeyA')$('auto').click();
-   if(e.code==='KeyT')enterLab();
-   if(e.code==='KeyL')diary('log');
-   if(e.code==='KeyM')sound();
-   if((e.code==='Enter'||e.code==='Space')&&(!e.target.closest('button')||e.target===$('next'))){
-     e.preventDefault();advance()
+   if(e.altKey||e.metaKey||e.ctrlKey||other||page==='fall')return;
+   if(view.key(e)){e.preventDefault();return}
+   if(e.repeat)return;
+   if(e.key==='Escape'){hide();return}
+   if(page==='receipt')return;
+   if(e.code==='KeyT'){open(page==='test'?'idle':'test');return}
+   if(e.code==='KeyL'){tab='log';open('records');return}
+   if(e.code==='KeyA'&&page==='read'){$('auto').click();return}
+   if(['Enter','Space'].includes(e.code)&&(!e.target.closest('button')||e.target===stage||e.target===$('next'))){
+     e.preventDefault();
+     if(page==='idle')open('read');
+     else if(page==='read')advance()
    }
  });
  function wake(){
-   if(oldTab)return;
-   if(document.hidden){setAuto(false);stepTime();save();return}
-   try{if(storage&&(localStorage.getItem(key)||'')!==saved){conflict();return}}catch{storage=false}
-   const result=stepTime(Date.now(),false);
-   save();update();gate();
-   if(result?.ms>=30000&&!show.open&&!lab.open)away(result)
+   if(other)return;
+   if(document.hidden){autoPlay(false);tick();save();return}
+   try{if(writable&&(localStorage.getItem(key)||'')!==saved){conflict();return}}catch{writable=false}
+   const r=tick();
+   if(r?.ms>=30000){
+     bonus=r;
+     if(page==='read'){tip('待機 '+seconds(bonus.ms)+'　＋'+bonus.gain+' EXP');bonus=null}
+   }
+   save()
  }
  document.addEventListener('visibilitychange',wake);
- window.addEventListener('pagehide',()=>{if(!document.hidden)stepTime();save()});
- window.addEventListener('pageshow',ev=>{if(ev.persisted)wake()});
- for(let i=0;i<19;i++){
-   const item=document.createElement('i');item.style.cssText='left:'+((i*67)%95+2)+'%;top:'+((i*39.47)%91+3)+'%;animation-delay:-'+(i*.54)+'s;animation-duration:'+(4+i%7)+'s';
-   $('dust').appendChild(item)
- }
- Pixels.all();prefs();renderStory(false);save();
- if(s.receipt)death(s.archive[0]);
- else if(bonus?.ms>=30000)away(bonus);
- else if(!storage)notify(invalid?'前の記録が読めないため、上書きせずに開始します':'この環境では自動保存できません');
+ window.addEventListener('pagehide',()=>{if(!document.hidden)tick();save()});
+ window.addEventListener('pageshow',e=>{if(e.persisted)wake()});
+ open('idle');save();
  setInterval(()=>{
-   if(oldTab||document.hidden)return;
-   const now=Date.now();stepTime(now);update();gate();
-   if(now-lastSave>(editing?250:1800)){save();editing=false}
-   if(auto&&!reading&&!show.open&&!lab.open&&performance.now()>=autoAt){
-     const data=Idle.read(s);
-     if(data.kind==='line'||data.ready)advance()
+   if(other||document.hidden)return;
+   tick();
+   if(Date.now()-lastSave>(dirty?200:2200))save();
+   if(page==='idle'||page==='fall')return;
+   summary();
+   if(page==='read'){
+     const line=Idle.read(s);
+     if(line.kind==='gate')gate(line);
+     if(line.kind==='choice'&&optionsShown!==line.choices.map(x=>x[0]).join())story();
+     if(auto&&!typing&&performance.now()>=autoAt&&(line.kind==='line'||line.ready))advance()
    }
- },200);
- window.addEventListener('load',()=>pics.slice(1).forEach(src=>{const image=new Image();image.src=src}))
+ },200)
 })();

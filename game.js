@@ -4,11 +4,11 @@ const Idle=(()=>{
   const {chapters,ends}=typeof Tale==='undefined'?require('./story.js'):Tale;
   const min=Math.min,max=Math.max,floor=Math.floor;
   const clamp=(n,lo,hi)=>min(hi,max(lo,n));
-  const limit=45,cap=8*3600,stats=['安眠','空想','なごみ'];
-  const modes=['お昼寝','空を眺める','猫とひと休み'];
-  const talents=['二度寝の極意','雲の読み方','猫語会話'];
-  const trials=[{lo:12,hi:24,name:'各駅停車',xp:55},{lo:29,hi:36,name:'海風急行',xp:90},{lo:43,hi:45,name:'星空特急',xp:140}];
-  const roles=['見習いあいどる','居眠りの新人','待合室の主','不動のセンター','まどろみの星','海待の守り神'];
+  const limit=45,cap=8*3600,stats=['静止','観察','記憶'];
+  const modes=['じっとする','見つめる','思い出す'];
+  const talents=['脱力','凝視','反芻'];
+  const trials=[{lo:12,hi:24,name:'試験 1',xp:55},{lo:29,hi:36,name:'試験 2',xp:90},{lo:43,hi:45,name:'試験 3',xp:140}];
+  const roles=['置物','備品','固定物','不動産','史跡','地形'];
   const rank=lv=>roles[lv>=30?5:lv>=15?4:lv>=8?3:lv>=5?2:lv>=3?1:0];
   const lvBase=lv=>10*(lv*lv-1);
   const level=s=>min(99,floor(Math.sqrt(s.xp/10+1)));
@@ -16,10 +16,10 @@ const Idle=(()=>{
   // relative to the parent's orientation, in the frontal plane.
   const joints=[
     ['腰',0,-1],['首',0,0],
-    ['左肩',22,0],['左ひじ',-8,2],['右肩',-22,0],['右ひじ',8,4],
-    ['左脚',6,-1],['左ひざ',-6,6],['右脚',-6,-1],['右ひざ',6,8]
+    ['左肩',13,0],['左ひじ',-7,2],['右肩',-13,0],['右ひじ',7,4],
+    ['左脚',4,-1],['左ひざ',-5,6],['右脚',-4,-1],['右ひざ',5,8]
   ];
-  const epitaph=['ちょっとだけ腰をひねった','猫のほうを向いた','左手で挙手を試みた','ひじ掛けを探した','右手でファンサした','二の腕を確かめた','一歩だけ散歩した','ひざでリズムを取った','足を組もうとした','ほんの少し屈伸した'];
+  const epitaph=['腰にひねりを加えた','うなずく気配を見せた','左手で挙手を試みた','左ひじに自由を与えた','右肩がやる気を出した','右ひじを使った','左脚から出社しようとした','左ひざの動作を確認した','一歩目を踏み出しかけた','右ひざを信用しすぎた'];
   const zero=()=>joints.map(()=>0);
   const sum=a=>a.reduce((n,v)=>n+Math.abs(v),0);
   // Quantise once at the input boundary. Tenths of degrees stay integers,
@@ -37,9 +37,9 @@ const Idle=(()=>{
     return list
   };
   function newGame(now=Date.now()){
-    return {v:1,stamp:now,gen:1,life:0,total:0,xp:0,peak:1,mode:0,work:[0,0,0],bonus:[0,0,0],
+    return {v:2,stamp:now,gen:1,life:0,total:0,xp:0,peak:1,mode:0,work:[0,0,0],bonus:[0,0,0],
       skills:[0,0,0],stars:0,angles:zero(),medals:0,passes:0,timer:0,
-      chapter:0,step:0,route:-1,votes:[],seen:0,art:0,archive:[],log:[],round:1,
+      chapter:0,step:0,route:-1,votes:[],seen:0,archive:[],log:[],round:1,
       completed:0,settings:{sound:false,fast:false,still:false},receipt:false}
   }
   function credit(s,xp){
@@ -63,7 +63,6 @@ const Idle=(()=>{
   function change(s,i){
     if(![0,1,2].includes(i))return;
     s.mode=i;
-    if(s.chapter<chapters.length-1)s.art=i
   }
   function improve(s,i){
     if(![0,1,2].includes(i)||s.skills[i]>=5||s.stars<1)return false;
@@ -71,7 +70,7 @@ const Idle=(()=>{
   }
   function turn(s,i,delta){
     if(!joints[i]||!Number.isFinite(delta)||s.receipt)return null;
-    s.angles[i]=clamp(Math.round(delta*10),-1800,1800);
+    s.angles[i]=clamp(Math.round(delta*10),-1800,1800)||0;
     const angle=angleTotal(s);
     if(angle<=limit)return null;
     const record={gen:s.gen,life:s.life,lv:level(s),angle,which:i,cause:epitaph[i],chapter:s.chapter,values:s.angles.slice()};
@@ -85,22 +84,22 @@ const Idle=(()=>{
       return {x:q.x+dx*Math.cos(rad)-dy*Math.sin(rad),y:q.y+dx*Math.sin(rad)+dy*Math.cos(rad)}
     };
     const rot=platform.angle||0;
-    const hip=point(platform,rot,0,-86);
+    const hip=point(platform,rot,0,-106);
     const bones=[];
     for(let i=0;i<joints.length;i++){
       const [,rest,parent]=joints[i];
       const base=parent===-1?rot:bones[parent].a;
       const a=base+rest+s.angles[i]/10;
       let start=parent===-1?hip:bones[parent].end;
-      if(i===2||i===4)start=point(start,base,i===2?-30:30,12);
-      if(i===6||i===8)start=point(hip,base,i===6?-15:15,0);
-      const len=[-62,-48,36,34,36,34,43,43,43,43][i];
+      if(i===2||i===4)start=point(start,base,i===2?-29.5:29.5,12);
+      if(i===6||i===8)start=point(hip,base,i===6?-12:12,0);
+      const len=[-71,-30,37,34,37,34,50,49,50,49][i];
       const end=point(start,a,0,len);
       bones.push({start,end,a,len,rest,base})
     }
     // Both feet travel with the platform; place the lowest shoe on its plane.
     const height=max(...[7,9].map(i=>point({x:0,y:0},-rot,bones[i].end.x-hip.x,bones[i].end.y-hip.y).y));
-    const offset=point({x:0,y:0},rot,0,86-height);
+    const offset=point({x:0,y:0},rot,0,99-height);
     for(const b of bones)for(const key of ['start','end'])b[key]={x:b[key].x+offset.x,y:b[key].y+offset.y};
     return bones
   }
@@ -126,18 +125,18 @@ const Idle=(()=>{
     const last=s.chapter===chapters.length-1;
     const from=([who,body])=>({kind:'line',who,text:typeof body==='function'?body(s):body});
     if(k<c.lines.length)return from(c.lines[k]);
-    if(k===c.lines.length)return {kind:'choice',who:'あなた',text:last?'どんな一分にする？':'どう答えよう？',choices:last?
-      options(s).map(i=>[i,['あと５分、いっしょに眠る','窓の星で、手を振る','駅長に切符を預ける','歴代の記録を開く'][i]]):c.options.map(([txt],i)=>[i,txt])};
+    if(k===c.lines.length)return {kind:'choice',who:'あなた',text:last?'どうやって出る？':'どう答えよう？',choices:last?
+      options(s).map(i=>[i,['ここに残る','外をこちらに呼ぶ','用件を思い出す','歴代の記録を重ねる'][i]]):c.options.map(([txt],i)=>[i,txt])};
     const j=k-c.lines.length-1;
     if(last){
       const e=ends[s.route];
       if(j<e.lines.length)return from(e.lines[j]);
-      return {kind:'end',who:'終着駅',text:e.name}
+      return {kind:'end',who:'終了',text:e.name}
     }
     const a=c.options[s.votes[s.chapter]];
-    if(j<2)return from([j?'海待駅':'ナギ',a[j+1]]);
+    if(j<2)return from([j?'記録':'人形',a[j+1]]);
     const next=chapters[s.chapter+1];
-    return {kind:'gate',who:'海待駅',text:next.title,lv:next.lv,ready:s.peak>=next.lv}
+    return {kind:'gate',who:'記録',text:next.title,lv:next.lv,ready:s.peak>=next.lv}
   }
   function next(s,pick){
     if(s.receipt)return false;
@@ -145,7 +144,7 @@ const Idle=(()=>{
     if(line.kind==='end')return false;
     if(line.kind==='gate'){
       if(!line.ready)return false;
-      s.step=0;s.chapter++;s.art=chapters[s.chapter].art;
+      s.step=0;s.chapter++;
       return {chapter:true}
     }
     if(line.kind==='choice'){
@@ -161,23 +160,23 @@ const Idle=(()=>{
     note(s,line.who,line.text);s.step++;
     if(read(s).kind==='end'){
       s.seen|=1<<s.route;s.completed++;
-      note(s,'終着駅',ends[s.route].name);
+      note(s,'終了',ends[s.route].name);
       return {ended:true}
     }
     return {line:true}
   }
   function replay(s){
     if(read(s).kind!=='end')return;
-    s.chapter=s.step=0;s.route=-1;s.votes=[];s.round++;s.art=0;
-    note(s,'海待駅','第'+s.round+'周　始発')
+    s.chapter=s.step=0;s.route=-1;s.votes=[];s.round++;
+    note(s,'記録','第'+s.round+'周　待機開始')
   }
   function decode(input){
     const s=JSON.parse(input);
     const num=(x,lo=0,hi=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=lo&&x<=hi;
     const arr=(a,len,lo=0,hi=Number.MAX_SAFE_INTEGER)=>Array.isArray(a)&&a.length===len&&a.every(n=>num(n,lo,hi));
     const check=ok=>{if(!ok)throw Error('セーブデータを読み込めません')};
-    check(s&&s.v===1&&num(s.gen,1)&&num(s.stamp)&&Number.isFinite(s.xp)&&s.xp>=0&&s.xp<=lvBase(99));
-    check(num(s.peak,level(s),99)&&num(s.life)&&num(s.total)&&num(s.mode,0,2)&&num(s.art,0,3));
+    check(s&&(s.v===1||s.v===2)&&num(s.gen,1)&&num(s.stamp)&&Number.isFinite(s.xp)&&s.xp>=0&&s.xp<=lvBase(99));
+    check(num(s.peak,level(s),99)&&num(s.life)&&num(s.total)&&num(s.mode,0,2));
     check(arr(s.angles,joints.length,-450,450)&&angleTotal(s)<=limit&&arr(s.work,3)&&arr(s.bonus,3));
     check(arr(s.skills,3,0,5)&&num(s.medals,0,7)&&num(s.passes)&&num(s.timer,0,8000)&&num(s.stars));
     check(num(s.chapter,0,chapters.length-1)&&num(s.step)&&num(s.round,1)&&num(s.completed)&&num(s.seen,0,15));
@@ -195,6 +194,15 @@ const Idle=(()=>{
     for(const row of s.log)check(Array.isArray(row)&&row.length===4&&typeof row[0]==='string'&&typeof row[1]==='string'&&
       num(row[2],0,chapters.length-1)&&num(row[3],1));
     check(s.settings&&['sound','fast','still'].every(k=>typeof s.settings[k]==='boolean'));
+    // Preserve the previous edition's progress in its own storage slot. This
+    // edition carries over growth and measurements, but starts a new text.
+    if(s.v===1){
+      check(num(s.art,0,3));
+      const fresh=newGame(s.stamp);
+      for(const k of ['gen','life','total','xp','peak','mode','work','bonus','skills','stars','angles','medals','passes','timer','settings','receipt'])fresh[k]=s[k];
+      fresh.archive=s.archive.map(r=>({...r,chapter:0,cause:epitaph[r.which]}));
+      return fresh
+    }
     read(s);return s
   }
   return {level,lvBase,rank,legacy,rate,mastery,stats,talents,modes,trials,joints,limit,angleTotal,zero,

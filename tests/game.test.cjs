@@ -61,7 +61,7 @@ test('death preserves chapter, progress, learned skills, story unlocks and medal
  G.next(s,2);G.next(s);G.next(s);G.next(s);assert.equal(s.chapter,1);
  G.improve(s,0);s.medals=3;const kept=clone(s);
  G.turn(s,0,90);s.receipt=false;
- for(const k of ['chapter','art','step','mode','log','votes','stars','skills','medals','bonus','work','peak'])assert.deepEqual(s[k],kept[k]);
+ for(const k of ['chapter','step','mode','log','votes','stars','skills','medals','bonus','work','peak'])assert.deepEqual(s[k],kept[k]);
  assert.equal(G.level(s),1);assert.ok(G.read(s).text)
 });
 test('challenge resets off target, pays once per hold, has a cooldown and repeat rewards',()=>{
@@ -97,7 +97,45 @@ test('gates wait for level and corrupted backups are refused',()=>{
  const s=G.newGame(0);for(let i=0;i<11;i++)G.next(s,0);
  assert.equal(G.read(s).kind,'gate');assert.equal(G.next(s),false);
  G.tick(s,5010);assert.equal(G.next(s).chapter,true);clone(s);
- for(const invalid of [{gen:0},{art:4},{log:[['x']]},{angles:[0]},{step:700},{archive:[{}]},{votes:[]},{route:'bad'},{stars:-1}]){
+ for(const invalid of [{gen:0},{v:9},{log:[['x']]},{angles:[0]},{step:700},{archive:[{}]},{votes:[]},{route:'bad'},{stars:-1}]){
    assert.throws(()=>clone({...s,...invalid}))
+ }
+});
+
+test('legacy saves retain growth, posture and generations but open the replacement story at its beginning',()=>{
+ const s=G.newGame(0);G.tick(s,78000);G.improve(s,1);
+ for(let k=0;k<11;k++)G.next(s,2);
+ G.turn(s,2,46);s.receipt=false;G.turn(s,3,-15);
+ s.medals=3;s.v=1;s.art=2;s.archive[0].cause='first edition';s.log[0][0]='first edition';
+ const raw=JSON.stringify(s),v2=G.decode(raw);
+ assert.equal(v2.v,2);assert.equal(v2.gen,2);assert.equal(v2.step,0);
+ assert.deepEqual(v2.log,[]);assert.equal(v2.archive[0].angle,46);
+ assert.ok(!JSON.stringify(v2).includes('first edition'));assert.equal(v2.angles[3],-150);
+ for(const k of ['work','bonus','stars','skills','peak','timer','xp','settings','medals','mode','life','total'])assert.deepEqual(s[k],v2[k]);
+ assert.deepEqual(clone(v2),v2)
+});
+test('the on-screen doll and the pointer use inverse transforms',()=>{
+ const F=require('../figure.js');
+ for(const n of [-45,-15,0,15,45]){
+   const s=G.newGame(0);G.turn(s,0,n);
+   for(const {end} of G.skeleton(s,G.platform(0))){
+     const screen=F.project(end.x,end.y),p=F.plane(screen.x,screen.y);
+     assert.ok(Math.hypot(p.x-end.x,p.y-end.y)<1e-7)
+   }
+ }
+});
+test('only the outgoing rig collapses, independent of the new generation',()=>{
+ const {releaseDoll}=require('../stage.js');
+ for(let joint=0;joint<10;joint++)for(const dir of [-1,1]){
+   const s=G.newGame(0),r=G.turn(s,joint,dir*45.1);
+   const rig=G.skeleton({angles:r.values},G.platform(0));
+   const body=releaseDoll(rig,dir);
+   for(let k=0;k<154;k++)body.step();
+   const final=body.bones();
+   for(const {start,end} of final)for(const p of [start,end]){
+     assert.ok(Number.isFinite(p.x)&&p.y<=0&&Math.abs(p.x)<=146)
+   }
+   assert.ok(final[1].end.y>rig[1].end.y+20);
+   assert.equal(s.gen,2);assert.equal(s.archive.length,1);assert.equal(G.angleTotal(s),0)
  }
 });
